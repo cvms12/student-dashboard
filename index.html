@@ -122,9 +122,6 @@
         <button onclick="toggleTheme()" id="themeBtn" title="Toggle Dark Mode" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-sm transition">
           🌙
         </button>
-        <button onclick="openSettingsModal()" title="API Settings" class="text-xs font-bold px-3 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
-          ⚙ <span class="hidden sm:inline">API</span>
-        </button>
         <div id="navUserArea" class="hidden items-center gap-2">
           <div class="hidden lg:flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700">
             <div id="navAvatar" class="w-7 h-7 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">S</div>
@@ -143,15 +140,6 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-
-    <!-- API Warning Banner -->
-    <div id="apiConfigBanner" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <div class="font-extrabold text-sm">Backend Worker URL not set yet</div>
-        <p class="text-xs opacity-85 mt-0.5">Click <b>⚙ API</b> to enter your deployed Cloudflare Worker URL.</p>
-      </div>
-      <button onclick="openSettingsModal()" class="shrink-0 text-xs font-bold px-4 py-2 rounded-xl bg-amber-600 text-white hover:bg-amber-700 transition">Configure API URL</button>
-    </div>
 
     <!-- ================================================================ -->
     <!-- AUTH VIEW (Email / Roll No + Password + Master OTP + Email OTP)  -->
@@ -665,22 +653,6 @@
     </div>
   </div>
 
-  <!-- API Settings Modal -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md p-6 rounded-3xl card space-y-4 animate-fade-up">
-      <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-lg">Backend API Settings</h3>
-        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">✕</button>
-      </div>
-      <p class="text-xs text-slate-600 dark:text-slate-400">Saved in shared <code>localStorage</code> across all <code>cvms12.github.io</code> apps.</p>
-      <input id="apiUrlInput" placeholder="https://cvms12-student-hub-api.<you>.workers.dev" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono" />
-      <div class="flex gap-2 justify-end">
-        <button onclick="closeSettingsModal()" class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700">Cancel</button>
-        <button onclick="saveApiUrl()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white">Save &amp; Test</button>
-      </div>
-    </div>
-  </div>
-
   <script>
     const hub = window.CVMS12Hub;
     let pendingOtp = { email: '', purpose: 'login' };
@@ -890,7 +862,6 @@
     }
 
     function renderShell() {
-      document.getElementById('apiConfigBanner').classList.toggle('hidden', hub.isApiConfigured());
       const authed = hub.isAuthenticated();
       document.getElementById('authSection').classList.toggle('hidden', authed);
       document.getElementById('navUserArea').classList.toggle('hidden', !authed);
@@ -1172,24 +1143,6 @@
       closeRedeemModal();
       hub.showToast('Redemption request submitted!', 'success');
       loadStudentDashboard();
-    }
-
-    function openSettingsModal() {
-      document.getElementById('apiUrlInput').value = hub.getApiBase();
-      document.getElementById('settingsModal').classList.remove('hidden');
-    }
-    function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
-    async function saveApiUrl() {
-      const base = hub.setApiBase(document.getElementById('apiUrlInput').value);
-      closeSettingsModal();
-      renderShell();
-      try {
-        const res = await fetch(`${base}/api/health`).then((r) => r.json());
-        if (res.ok) hub.showToast(`Connected! Cap: ₹${res.monthlyRewardCap}/mo`, 'success');
-        else hub.showToast('Saved URL, but health check returned unexpected data.', 'warn');
-      } catch {
-        hub.showToast('Saved URL, could not reach /api/health yet.', 'warn');
-      }
     }
 
     hub.onEvent((ev) => {
