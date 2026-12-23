@@ -135,9 +135,9 @@
             One login for your MathPulse I, MathiPie's AI, Assignments, OpenMath Library &amp; CoBrowser live sessions.
           </p>
           <div id="authBrandBullets" class="mt-7 space-y-2.5 text-xs text-slate-200">
-            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> 100% score = <b>₹10</b> (max 5/day, ₹500/mo cap)</div>
+            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> 100% HW = <b>1,000 MPC (₹10)</b> • Resets 1st of month</div>
             <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Native Google Drive assignments synced</div>
-            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> XP collection across all 5 learning apps</div>
+            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> XP on 90%+ (3 apps, max 5 levels/day)</div>
             <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Secure OTP + Master approval for new users</div>
           </div>
         </div>
@@ -546,12 +546,12 @@
         : '#18202c';
       document.getElementById('authBrandBullets').innerHTML = isTeacherPortal
         ? `<div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-violet-400"></span> Teacher &amp; Admin accounts only</div>
-           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Evaluate uploads &amp; credit ₹10 on 100%</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Evaluate uploads &amp; credit 1,000 MPC (₹10) on 100%</div>
            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span> Live CSV reports &amp; Drive folder links</div>
            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Same shared live database (role-locked)</div>`
-        : `<div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> 100% score = <b>₹10</b> (max 5/day, ₹500/mo cap)</div>
+        : `<div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> 100% HW = <b>1,000 MPC (₹10)</b> • Resets 1st of month</div>
            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Native Google Drive assignments synced</div>
-           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> XP collection across all 5 learning apps</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> XP on 90%+ (3 apps, max 5 levels/day)</div>
            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Secure OTP + Master approval for new users</div>`;
       // Hide public Register tab on Teacher's Mathipie portal
       const tabBar = document.getElementById('authTabBar');
@@ -818,9 +818,9 @@
 
       const statMap = Object.fromEntries((appStats || []).map((s) => [s.app_id, s]));
       const cards = [
-        { id: 'math-pulse-I', title: 'MathPulse I', tag: '₹10 ON 100%', desc: 'Timed HW/CW exercises with weak-topic analysis.', url: APP_URLS.mathPulse, grad: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)', cta: 'Start Quiz' },
-        { id: 'mathipie-s-AI', title: "MathiPie's AI", tag: '₹10 ON 100%', desc: 'Smart adaptive quizzes with instant step grading.', url: APP_URLS.mathiPie, grad: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #ec4899 100%)', cta: 'Practice Now' },
-        { id: 'mywork-submission', title: 'ClassDrop Assignments', tag: 'XP ONLY', desc: 'PDF annotation studio & synced assignment vault.', url: APP_URLS.classDrop, grad: 'linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #34d399 100%)', cta: 'Open ClassDrop' }
+        { id: 'math-pulse-I', title: 'MathPulse I', tag: '1,000 MPC / DAY', desc: 'Timed HW/CW exercises with weak-topic analysis.', url: APP_URLS.mathPulse, grad: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)', cta: 'Start Quiz', internal: false },
+        { id: 'mathipie-s-AI', title: "MathiPie's AI", tag: '1,000 MPC / DAY', desc: 'Smart adaptive quizzes when assigned as HW.', url: APP_URLS.mathiPie, grad: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #ec4899 100%)', cta: 'Practice Now', internal: false },
+        { id: 'mywork-submission', title: 'Assignments', tag: '1,000 MPC / DAY', desc: 'Upload work directly & view teacher evaluations.', navTarget: 'assignments', grad: 'linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #34d399 100%)', cta: 'Open Assignments', internal: true }
       ];
 
       return `
@@ -833,7 +833,7 @@
               </div>
               <div>
                 <h2 class="text-lg sm:text-xl font-bold tracking-tight">Good Day, ${esc(firstName)}</h2>
-                <p class="text-xs sm:text-sm text-blue-100 mt-0.5">Score 100% on MathPulse I or MathiPie's AI to earn ₹10 (max 5/day)!</p>
+                <p class="text-xs sm:text-sm text-blue-100 mt-0.5">100 MPC = ₹1 • Max 5 levels/day • XP &amp; MPC reset on the 1st of every month.</p>
                 <div class="mt-3 flex flex-wrap gap-2">
                   <a href="${EXTERNAL_DASHBOARD_URL}" target="_blank" rel="noopener" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white text-indigo-800 hover:bg-blue-50 transition">Open Dashboard ↗</a>
                   <button onclick="navigate('quizzes')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">Quizzes &amp; Rewards →</button>
@@ -897,9 +897,9 @@
                         <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-3.5">
                           <div class="h-full rounded-full ${pct >= 80 ? 'bg-emerald-500' : 'bg-blue-600'}" style="width:${pct}%"></div>
                         </div>
-                        <a href="${c.url}" target="_blank" rel="noopener" class="block text-center w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-blue-600 hover:border-blue-600 hover:text-white text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors">
-                          ${c.cta} →
-                        </a>
+                        ${c.internal
+                          ? `<button onclick="navigate('${c.navTarget}')" class="block text-center w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-blue-600 hover:border-blue-600 hover:text-white text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors">${c.cta} →</button>`
+                          : `<a href="${c.url}" target="_blank" rel="noopener" class="block text-center w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-blue-600 hover:border-blue-600 hover:text-white text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors">${c.cta} →</a>`}
                       </div>
                     </div>
                   </article>`;
@@ -1026,11 +1026,11 @@
           <div class="rounded-2xl p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="background: linear-gradient(135deg, #064e3b 0%, #0d9488 55%, #0284c7 100%)">
             <div>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">₹10 on Teacher-Evaluated 100%</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">Up to 1,000 MPC (₹10) / day</span>
                 ${folderBadge}
               </div>
               <h2 class="text-xl font-extrabold mt-2">Assignments Portal</h2>
-              <p class="text-xs text-emerald-50/90 mt-0.5">Upload your work directly here — one login only. Your teacher grades it for ₹10 rewards (max 5/day).</p>
+              <p class="text-xs text-emerald-50/90 mt-0.5">Upload your work directly here — one login only. Teacher evaluation awards XP (90%+) &amp; MPC (100%).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <button onclick="loadClassDropFiles(true)" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">↻ Refresh</button>
@@ -1044,7 +1044,6 @@
             <form onsubmit="handleNativeAssignmentUpload(event)" class="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-900 dark:text-white">📤 Submit Your Work</h3>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300">+20 XP on Submit</span>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -1158,7 +1157,7 @@
                     ${fb}
                   </div>
                   <span class="shrink-0 px-2.5 py-1 rounded-full font-bold tabular-nums ${isGraded ? (s.percentage >= 100 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-blue-500/15 text-blue-700 dark:text-blue-300') : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">
-                    ${isGraded ? `${Math.round(s.percentage)}% (${s.score}/${s.max_score})${s.percentage >= 100 ? ' • +₹10' : ''}` : 'Pending Evaluation'}
+                    ${isGraded ? `${Math.round(s.percentage)}% (${s.score}/${s.max_score})${s.percentage >= 100 ? ' • +1,000 MPC (₹10)' : ''}` : 'Pending Evaluation'}
                   </span>
                 </div>`;
             }).join('')}</div>` : `<div class="text-xs text-slate-400 py-4 text-center">No submissions yet. Upload your first assignment above!</div>`}
@@ -1181,7 +1180,7 @@
             <div class="flex-1 min-w-0">
               <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">Level ${lvl.level} Learner • Doubles Every Level</span>
               <div class="text-4xl font-extrabold mt-2 tabular-nums">${esc(lvl.totalXpFormatted)} XP</div>
-              <p class="text-xs text-blue-100 mt-1">${esc(lvl.xpInLevelFormatted)} / ${esc(lvl.xpForNextLevelFormatted)} XP to reach Level ${lvl.level + 1} • Earned on 90%+ scores only</p>
+              <p class="text-xs text-blue-100 mt-1">${esc(lvl.xpInLevelFormatted)} / ${esc(lvl.xpForNextLevelFormatted)} XP to Level ${lvl.level + 1} • Today: ${wallet.levelsGainedToday || 0}/${wallet.maxLevelsPerDay || 5} levels • Resets 1st of month</p>
               <div class="w-full max-w-md h-2.5 bg-white/20 rounded-full overflow-hidden mt-3"><div class="h-full bg-white rounded-full" style="width:${lvl.progressPct}%"></div></div>
               <div class="mt-4 flex flex-wrap gap-2">
                 <button onclick="handleConvertXp()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">Convert XP → MPC (10^30 XP = 1,000 MPC)</button>
@@ -1316,9 +1315,10 @@
           </div>
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-2 text-xs">
             <h3 class="text-sm font-bold mb-3">Reward Rules Summary</h3>
-            <p>💯 Score <b>100%</b> on <b>MathPulse I</b>, <b>MathiPie's AI</b>, or a <b>teacher-evaluated ClassDrop</b> upload to earn <b>₹10</b>.</p>
-            <p>📅 Maximum <b>5 rewards per day</b> (₹50/day) and <b>₹500/month cap</b>.</p>
-            <p>⭐ <b>OpenMath Library</b> &amp; <b>CoBrowser</b> earn learning XP only.</p>
+            <p>💯 Score <b>100%</b> on <b>MathPulse I (HW)</b>, <b>MathiPie's AI (assigned HW, once per file)</b>, or a <b>teacher-evaluated Assignment</b> to earn <b>1,000 MPC (₹10)</b> (100 MPC = ₹1).</p>
+            <p>📅 Daily cap: <b>1,000 MPC / app / day</b> • Global cap: <b>30,000 MPC/day (₹300)</b> &amp; <b>500,000 MPC/month (₹5,000)</b>.</p>
+            <p>⭐ <b>XP Rules:</b> 90%+ marks only on the 3 eligible apps. Doubles every level (10 → 20 → 40…), <b>max 5 levels/day</b>. <b>10^30 XP = 1,000 MPC</b>. Every 100 levels unlocks a gift.</p>
+            <p>🔄 <b>Monthly Reset:</b> XP &amp; MPC reset on the <b>1st of every month</b> (IST). <b>OpenMath Library</b> &amp; <b>CoBrowser</b> earn no XP or MPC.</p>
           </div>
         </div>`;
     }
@@ -1335,7 +1335,7 @@
           <div class="hero-gradient rounded-2xl p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 class="text-xl font-extrabold">Teacher &amp; Admin Console</h2>
-              <p class="text-xs text-blue-100 mt-1">Manage assignments, approve ₹10/100% redemptions &amp; export CSV reports.</p>
+              <p class="text-xs text-blue-100 mt-1">Manage assignments, approve MPC/₹ redemptions &amp; export CSV reports.</p>
             </div>
             <button onclick="exportTeacherCsv()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition">⬇ Export CSV Report</button>
           </div>
@@ -1362,7 +1362,7 @@
                 <input id="taDue" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
                 <input id="taMax" type="number" value="100" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
               </div>
-              <label class="flex items-center gap-2 font-semibold"><input id="taReward" type="checkbox" checked /> Eligible for ₹10 reward (100%, max 5/day)</label>
+              <label class="flex items-center gap-2 font-semibold"><input id="taReward" type="checkbox" checked /> Eligible for 1,000 MPC (₹10) reward on 100%</label>
 
               <!-- Assign To: All Students vs Select Specific Valid Students -->
               <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
@@ -1421,7 +1421,7 @@
                 <div class="space-y-2 text-xs max-h-60 overflow-y-auto">
                   ${(teacherData.redemptions || []).length ? teacherData.redemptions.map((r) => `
                     <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div><b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b class="text-emerald-600">₹${r.points_rupees}</b> • ${esc(r.category)} <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${esc(r.status)}</span></div>
+                      <div><b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b class="text-emerald-600">${bothText(r.points_rupees)}</b> • ${esc(r.category)} <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${esc(r.status)}</span></div>
                       ${r.status === 'pending' ? `<div class="flex gap-1.5"><button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button><button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
                     </div>`).join('') : `<div class="py-6 text-center text-slate-400">No redemption requests yet.</div>`}
                 </div>
@@ -1431,8 +1431,8 @@
 
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold">📁 ClassDrop Evaluation Queue</h3>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">100% = ₹10 (max 5/day)</span>
+              <h3 class="text-sm font-bold">📁 Assignment Evaluation Queue</h3>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">100% = 1,000 MPC (₹10) • 90%+ = XP</span>
             </div>
             <div class="space-y-2.5 text-xs max-h-96 overflow-y-auto">
               ${(teacherData.pendingClassDrop || []).length ? teacherData.pendingClassDrop.map((s) => `
@@ -1452,7 +1452,7 @@
                     <input name="feedback" value="${esc(s.details?.feedback || '')}" placeholder="Note (optional)" class="w-36 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900" />
                     <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${s.status === 'graded' ? 'Update' : 'Save Grade'}</button>
                   </form>
-                </div>`).join('') : `<div class="py-6 text-center text-slate-400">No ClassDrop submissions yet.</div>`}
+                </div>`).join('') : `<div class="py-6 text-center text-slate-400">No assignment submissions yet.</div>`}
             </div>
           </div>
 
@@ -1471,7 +1471,7 @@
                     <td class="py-2.5 pr-3">${st.drive_folder_id ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(st.drive_folder_id)}" target="_blank" rel="noopener" class="text-teal-600 dark:text-teal-400 font-bold hover:underline">📁 ${esc(st.drive_folder_name || 'Open')}</a>` : (st.drive_folder_name ? esc(st.drive_folder_name) : '<span class="text-slate-400">—</span>')}</td>
                     <td class="py-2.5 pr-3 tabular-nums">${st.total_submissions}</td>
                     <td class="py-2.5 pr-3 font-bold text-blue-600 tabular-nums">${st.avg_percentage}%</td>
-                    <td class="py-2.5 pr-3 tabular-nums">${st.total_xp}</td>
+                    <td class="py-2.5 pr-3 tabular-nums">${esc(st.monthly_xp_formatted ?? st.total_xp ?? 0)}</td>
                     <td class="py-2.5 pr-3 font-bold text-emerald-600 tabular-nums">${bothText(st.earned_this_month)}</td>
                     <td class="py-2.5 text-amber-600 tabular-nums">${bothText(st.redeemed_this_month)}</td>
                   </tr>`).join('') : `<tr><td colspan="9" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
@@ -1483,11 +1483,11 @@
 
     const VIEW_META = {
       home: { title: 'Hub Overview', sub: 'Start your day with a fresh math lesson! ☀️', render: renderHomeView },
-      quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I & MathiPie's AI — ₹10 on 100% (max 5/day)", render: renderQuizzesRewardsView },
-      assignments: { title: 'Assignments', sub: 'Upload work & download docs — ₹10 on teacher-evaluated 100% (max 5/day)', render: renderAssignmentsView },
-      xp: { title: 'Total XP Earned', sub: 'Learning XP across all 5 connected apps', render: renderXpView },
-      library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (XP only)', render: renderLibraryView },
-      cobrowser: { title: 'CoBrowser Live', sub: 'Shared live workspace & whiteboard (XP only)', render: renderCoBrowserView },
+      quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I & MathiPie's AI — 1,000 MPC (₹10) on 100% HW", render: renderQuizzesRewardsView },
+      assignments: { title: 'Assignments', sub: 'Upload work & download docs — 1,000 MPC (₹10) on teacher-evaluated 100%', render: renderAssignmentsView },
+      xp: { title: 'Total XP Earned', sub: 'Doubling XP (max 5 levels/day) • Resets 1st of month', render: renderXpView },
+      library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (no XP/MPC)', render: renderLibraryView },
+      cobrowser: { title: 'CoBrowser Live', sub: 'Shared live workspace & whiteboard (no XP/MPC)', render: renderCoBrowserView },
       reports: { title: 'Reports & Focus', sub: 'Cross-app accuracy & weak-topic recommendations', render: renderReportsView },
       account: { title: 'My Account', sub: 'Profile & reward rule summary', render: renderAccountView },
       teacher: { title: 'Teacher Console', sub: 'Class reports, assignments & reward approvals', render: renderTeacherView }
@@ -1636,7 +1636,7 @@
         });
         if (!res.ok) return showToast(res.error || 'Submission failed.');
         pendingUploadFiles = [];
-        showToast(res.driveUploaded ? 'Submitted to Drive & Teacher Queue (+20 XP)!' : 'Submitted to Teacher Queue (+20 XP)!');
+        showToast(res.driveUploaded ? 'Submitted to Drive & Teacher Queue!' : 'Submitted to Teacher Queue!');
         await loadAllData(true);
       } catch (err) {
         showToast(`Upload failed: ${err.message}`);
