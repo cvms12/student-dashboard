@@ -865,10 +865,10 @@
       const folderName = classDropSyncStatus?.studentFolder || user?.driveFolderName || '';
       const folderId = classDropSyncStatus?.folderId || user?.driveFolderId || '';
       const folderBadge = folderName
-        ? `<span class="px-2.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold">📁 ${esc(folderName)}</span>`
+        ? `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold">📁 ${esc(folderName)}</span>`
         : classDropSyncStatus && !classDropSyncStatus.ok
-        ? `<span class="px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-100 text-[11px] font-semibold">Folder auto-sync pending setup</span>`
-        : `<span class="px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 text-[11px] font-semibold">Syncing Drive folder…</span>`;
+        ? `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-100 text-[11px] font-semibold">${esc(classDropSyncStatus.error || 'Folder auto-sync pending setup')}</span>`
+        : `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 text-[11px] font-semibold">Syncing Drive folder…</span>`;
 
       return `
         <div class="view-fade space-y-6">
@@ -1239,18 +1239,23 @@
     // ---------- ClassDrop Embedded SSO & Folder Auto-Provision ----------
     async function syncClassDropFolder(showFeedback = false) {
       const res = await hub.ensureClassDropSession().catch(() => null);
-      if (res) {
-        classDropSyncStatus = res;
-        if (res.ok && res.studentFolder && dashboardData?.user) {
-          dashboardData.user.driveFolderName = res.studentFolder;
-          dashboardData.user.driveFolderId = res.folderId || '';
-        }
-        if (showFeedback) {
-          showToast(res.ok ? `Drive folder synced: ${res.studentFolder}` : (res.error || 'Folder sync needs Apps Script helper.'));
-        }
-        pushClassDropSsoToFrame();
-        if (activeView === 'assignments') renderCurrentView();
+      if (!res) return;
+      classDropSyncStatus = res;
+      if (res.ok && res.studentFolder && dashboardData?.user) {
+        dashboardData.user.driveFolderName = res.studentFolder;
+        dashboardData.user.driveFolderId = res.folderId || '';
       }
+      if (showFeedback) {
+        showToast(res.ok ? `Drive folder synced: ${res.studentFolder}` : (res.error || 'Folder sync failed.'));
+      }
+      // Update header badge without destroying & recreating the live iframe
+      const badgeEl = document.getElementById('classDropFolderBadge');
+      if (badgeEl) {
+        badgeEl.textContent = res.ok && res.studentFolder
+          ? `📁 ${res.studentFolder}`
+          : (res.error || 'Folder auto-sync pending setup');
+      }
+      pushClassDropSsoToFrame();
     }
 
     function pushClassDropSsoToFrame() {
