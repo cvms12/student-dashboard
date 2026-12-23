@@ -433,8 +433,11 @@
       return res;
     },
 
-    // ClassDrop Auto Drive Folder & SSO
+    // ClassDrop Native Integration (Auto Drive Folder, Files, Download, Upload)
     ensureClassDropSession: () => apiFetch('/api/classdrop/session', { method: 'POST' }),
+    listClassDropFiles: (payload = {}) => apiFetch('/api/classdrop/files', { method: 'POST', body: payload }),
+    downloadClassDropPdf: (payload) => apiFetch('/api/classdrop/download', { method: 'POST', body: payload }),
+    uploadClassDropAssignment: (payload) => apiFetch('/api/classdrop/upload', { method: 'POST', body: payload }),
 
     // Teacher / Admin
     teacherOverview: () => apiFetch('/api/teacher/overview'),

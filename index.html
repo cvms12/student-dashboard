@@ -429,6 +429,8 @@
     };
     const EXCLUDED_REWARD_APPS = new Set(['open-math-lib', 'cobrowser']);
     let classDropSyncStatus = null;
+    let classDropFilesState = { loaded: false, loading: false, files: [], error: '', filter: 'all' };
+    let pendingUploadFiles = [];
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     function applyTheme(dark) { document.documentElement.classList.toggle('dark', dark); }
@@ -867,32 +869,109 @@
       const folderBadge = folderName
         ? `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold">📁 ${esc(folderName)}</span>`
         : classDropSyncStatus && !classDropSyncStatus.ok
-        ? `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-100 text-[11px] font-semibold">${esc(classDropSyncStatus.error || 'Folder auto-sync pending setup')}</span>`
-        : `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 text-[11px] font-semibold">Syncing Drive folder…</span>`;
+        ? `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-white/15 text-emerald-50 text-[11px] font-semibold">Direct Hub Upload Active</span>`
+        : `<span id="classDropFolderBadge" class="px-2.5 py-1 rounded-full bg-white/15 text-emerald-50 text-[11px] font-semibold">Syncing folder…</span>`;
+
+      const filteredDocs = (classDropFilesState.files || []).filter((f) =>
+        classDropFilesState.filter === 'all' ? true : f.scope === classDropFilesState.filter
+      );
 
       return `
         <div class="view-fade space-y-6">
-          <!-- Embedded ClassDrop Header + Live Iframe -->
-          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md">
-            <div class="p-4 sm:p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #0284c7 100%)">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">₹10 on Teacher-Evaluated 100%</span>
-                  ${folderBadge}
-                </div>
-                <h2 class="text-lg sm:text-xl font-extrabold mt-2">📁 Embedded ClassDrop Portal</h2>
-                <p class="text-[11px] text-emerald-50/90 mt-0.5">Upload PDFs &amp; work below. Submissions appear in your teacher's evaluation queue automatically.</p>
+          <!-- Clean Native Banner (zero iframe, zero 2nd login!) -->
+          <div class="rounded-2xl p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="background: linear-gradient(135deg, #064e3b 0%, #0d9488 55%, #0284c7 100%)">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">₹10 on Teacher-Evaluated 100%</span>
+                ${folderBadge}
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button onclick="syncClassDropFolder(true)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">↻ Sync Folder</button>
-                <button onclick="reloadClassDropFrame()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">Reload</button>
-                ${folderId ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-emerald-950/35 hover:bg-emerald-950/55 text-white text-xs font-bold transition">Drive ↗</a>` : ''}
-                <a href="${APP_URLS.classDrop}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-white text-teal-900 hover:bg-emerald-50 text-xs font-extrabold transition">Fullscreen ↗</a>
+              <h2 class="text-xl font-extrabold mt-2">Assignments Portal</h2>
+              <p class="text-xs text-emerald-50/90 mt-0.5">Upload your work directly here — one login only. Your teacher grades it for ₹10 rewards (max 5/day).</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button onclick="loadClassDropFiles(true)" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">↻ Refresh</button>
+              ${folderId ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-white text-teal-900 hover:bg-emerald-50 text-xs font-extrabold transition">My Drive Folder ↗</a>` : ''}
+            </div>
+          </div>
+
+          <!-- Two Clean Side-by-Side Cards: Upload + Shared Docs/Folder -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left: Native Assignment Uploader -->
+            <form onsubmit="handleNativeAssignmentUpload(event)" class="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">📤 Submit Your Work</h3>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300">+20 XP on Submit</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Assignment Title *</label>
+                  <input id="cdTitle" required placeholder="e.g. Chapter 4 Worksheet" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Link to Task (Optional)</label>
+                  <select id="cdAssignmentId" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70">
+                    <option value="">General Upload</option>
+                    ${assignments.map((a) => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="text-xs">
+                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Attach File(s) <span class="font-normal text-slate-400">(PDF, image, doc — up to 5 files, max 7 MB)</span></label>
+                <label class="flex flex-col items-center justify-center gap-1.5 p-5 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-teal-400 cursor-pointer transition text-center">
+                  <span class="text-2xl">📎</span>
+                  <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Click to choose PDF, PNG, JPG or DOCX</span>
+                  <span id="cdSelectedCount" class="text-[11px] text-slate-400">${pendingUploadFiles.length ? `${pendingUploadFiles.length} file(s) ready` : 'No files selected'}</span>
+                  <input id="cdFileInput" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx" class="hidden" onchange="handleNativeFilePick(this)" />
+                </label>
+                <div id="cdFileChips" class="flex flex-wrap gap-1.5 mt-2">
+                  ${pendingUploadFiles.map((f, idx) => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200 text-[11px] font-semibold">${esc(f.name)} <button type="button" onclick="removeNativeFile(${idx})" class="hover:text-rose-600">✕</button></span>`).join('')}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Or Paste Drive/PDF Link</label>
+                  <input id="cdLink" type="url" placeholder="https://drive.google.com/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Note for Teacher</label>
+                  <input id="cdNotes" placeholder="Optional message" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70" />
+                </div>
+              </div>
+
+              <button id="cdSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white text-xs font-extrabold shadow-md shadow-teal-600/20 transition">
+                Submit Assignment for Evaluation →
+              </button>
+            </form>
+
+            <!-- Right: Shared Docs & Personal Folder PDFs -->
+            <div class="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">📂 Shared Docs &amp; My Folder</h3>
+                <div class="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
+                  ${['all', 'shared', 'student'].map((f) => `<button type="button" onclick="setClassDropFilter('${f}')" class="px-2.5 py-1 rounded-md transition ${classDropFilesState.filter === f ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs' : 'text-slate-500'}">${f === 'all' ? 'All' : f === 'shared' ? 'Shared' : 'My Folder'}</button>`).join('')}
+                </div>
+              </div>
+              <div id="cdDocsContainer" class="flex-1 space-y-2 text-xs max-h-[340px] overflow-y-auto pr-1">
+                ${classDropFilesState.loading
+                  ? `<div class="py-12 text-center text-slate-400">Loading documents from Drive…</div>`
+                  : filteredDocs.length
+                  ? filteredDocs.map((f) => `
+                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="font-semibold truncate">📄 ${esc(f.name)}</div>
+                          <div class="text-[10px] text-slate-400 mt-0.5">${f.scope === 'shared' ? 'Shared Doc' : 'My Folder'}${f.month ? ` • ${esc(f.month)}` : ''}</div>
+                        </div>
+                        <button type="button" onclick="downloadNativeDoc('${esc(f.name)}','${esc(f.scope || 'shared')}','${esc(f.month || '')}')" class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition">Download</button>
+                      </div>`).join('')
+                  : `<div class="py-10 px-4 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-slate-400">
+                      ${classDropFilesState.error ? `<div class="mb-2 text-amber-600 dark:text-amber-400 font-semibold">${esc(classDropFilesState.error)}</div>` : 'No Drive documents found yet.'}
+                      <div>You can still upload and submit work on the left — your teacher will receive it instantly!</div>
+                    </div>`}
               </div>
             </div>
-            <iframe id="classDropFrame" src="${APP_URLS.classDrop}?embedded=1" title="ClassDrop Assignment Portal"
-              class="w-full h-[680px] border-0 bg-slate-50 dark:bg-slate-950"
-              allow="clipboard-read; clipboard-write" onload="pushClassDropSsoToFrame()"></iframe>
           </div>
 
           <!-- Teacher-Published Assignments -->
@@ -912,31 +991,33 @@
                     </div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(a.app_short_name)}${a.topic ? ` • ${esc(a.topic)}` : ''}${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
                   </div>
-                  <a href="${esc(launchUrl)}" target="_blank" rel="noopener" class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold ${done ? 'border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300' : 'bg-blue-600 hover:bg-blue-700 text-white'} transition">
-                    ${done ? 'Open Again' : 'Start Assignment →'}
-                  </a>
+                  ${a.app_id === 'mywork-submission'
+                    ? `<button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Upload Above ↑</button>`
+                    : `<a href="${esc(launchUrl)}" target="_blank" rel="noopener" class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold ${done ? 'border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300' : 'bg-blue-600 hover:bg-blue-700 text-white'} transition">${done ? 'Open Again' : 'Start Assignment →'}</a>`}
                 </div>`;
-            }).join('') : `<div class="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-6 text-center text-xs text-slate-400">No assignments published yet. Use the embedded ClassDrop portal above to view folders &amp; submit work.</div>`}
+            }).join('') : `<div class="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-6 text-center text-xs text-slate-400">No teacher assignments posted yet. Use <b>Submit Your Work</b> above anytime!</div>`}
           </div>
 
-          <!-- ClassDrop Evaluation & Upload History -->
+          <!-- Submission & Evaluation History -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-            <h3 class="text-sm font-bold mb-3">My ClassDrop Submissions &amp; Evaluations</h3>
-            ${classDropSubs.length ? `<div class="space-y-2 text-xs">${classDropSubs.map((s) => {
+            <h3 class="text-sm font-bold mb-3">My Submissions &amp; Evaluations</h3>
+            ${classDropSubs.length ? `<div class="space-y-2.5 text-xs">${classDropSubs.map((s) => {
               const isGraded = s.status === 'graded';
-              const fb = s.details?.feedback ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Teacher note: ${esc(s.details.feedback)}</div>` : '';
+              const fb = s.details?.feedback ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">💬 Teacher note: <b>${esc(s.details.feedback)}</b></div>` : '';
+              const fileMeta = s.details?.fileNames?.length ? ` • 📎 ${s.details.fileNames.map(esc).join(', ')}` : '';
+              const linkHtml = s.details?.link ? ` • <a href="${esc(s.details.link)}" target="_blank" rel="noopener" class="text-blue-600 dark:text-blue-400 font-semibold hover:underline">Attached Link ↗</a>` : '';
               return `
                 <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
+                  <div class="min-w-0">
                     <b class="text-slate-900 dark:text-white">${esc(s.title)}</b>
-                    <div class="text-[10px] text-slate-400">${esc(new Date(s.submitted_at).toLocaleString())}</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">${esc(new Date(s.submitted_at).toLocaleString())}${fileMeta}${linkHtml}</div>
                     ${fb}
                   </div>
                   <span class="shrink-0 px-2.5 py-1 rounded-full font-bold tabular-nums ${isGraded ? (s.percentage >= 100 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-blue-500/15 text-blue-700 dark:text-blue-300') : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">
-                    ${isGraded ? `${Math.round(s.percentage)}% (${s.score}/${s.max_score})${s.percentage >= 100 ? ' • ₹10' : ''}` : 'Pending Evaluation'}
+                    ${isGraded ? `${Math.round(s.percentage)}% (${s.score}/${s.max_score})${s.percentage >= 100 ? ' • +₹10' : ''}` : 'Pending Evaluation'}
                   </span>
                 </div>`;
-            }).join('')}</div>` : `<div class="text-xs text-slate-400 py-4 text-center">Your ClassDrop uploads will automatically appear here for grading &amp; rewards.</div>`}
+            }).join('')}</div>` : `<div class="text-xs text-slate-400 py-4 text-center">No submissions yet. Upload your first assignment above!</div>`}
           </div>
         </div>`;
     }
@@ -1162,7 +1243,8 @@
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'graded' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">${s.status === 'graded' ? `Graded ${Math.round(s.percentage)}%` : 'Pending Evaluation'}</span>
                       ${s.drive_folder_id ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(s.drive_folder_id)}" target="_blank" rel="noopener" class="text-teal-600 dark:text-teal-400 font-bold hover:underline">Open Folder ↗</a>` : ''}
                     </div>
-                    <div class="font-medium mt-0.5 truncate">${esc(s.title)} • ${esc(new Date(s.submitted_at).toLocaleString())}</div>
+                    <div class="font-medium mt-0.5 truncate">${esc(s.title)} • ${esc(new Date(s.submitted_at).toLocaleString())}${s.details?.fileNames?.length ? ` • 📎 ${s.details.fileNames.map(esc).join(', ')}` : ''}${s.details?.link ? ` • <a href="${esc(s.details.link)}" target="_blank" rel="noopener" class="text-blue-600 font-bold hover:underline">Link ↗</a>` : ''}</div>
+                    ${s.details?.notes ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Student note: ${esc(s.details.notes)}</div>` : ''}
                   </div>
                   <form onsubmit="handleGradeSubmission(event, '${esc(s.id)}')" class="flex flex-wrap items-center gap-1.5 shrink-0">
                     <input name="score" type="number" min="0" max="100" value="${s.status === 'graded' ? s.score : 100}" required class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-center tabular-nums" title="Score out of 100" />
@@ -1202,7 +1284,7 @@
     const VIEW_META = {
       home: { title: 'Hub Overview', sub: 'Start your day with a fresh math lesson! ☀️', render: renderHomeView },
       quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I & MathiPie's AI — ₹10 on 100% (max 5/day)", render: renderQuizzesRewardsView },
-      assignments: { title: 'Assignments', sub: 'Embedded ClassDrop portal — ₹10 on teacher-evaluated 100% (max 5/day)', render: renderAssignmentsView },
+      assignments: { title: 'Assignments', sub: 'Upload work & download docs — ₹10 on teacher-evaluated 100% (max 5/day)', render: renderAssignmentsView },
       xp: { title: 'Total XP Earned', sub: 'Learning XP across all 5 connected apps', render: renderXpView },
       library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (XP only)', render: renderLibraryView },
       cobrowser: { title: 'CoBrowser Live', sub: 'Shared live workspace & whiteboard (XP only)', render: renderCoBrowserView },
@@ -1223,7 +1305,7 @@
       if (view === 'teacher' && !hub.isTeacher()) view = 'home';
       activeView = view;
       renderCurrentView();
-      if (view === 'assignments') syncClassDropFolder(false);
+      if (view === 'assignments' && !classDropFilesState.loaded) loadClassDropFiles(false);
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         const isActive = btn.dataset.nav === view;
         btn.classList.toggle('active-nav', isActive);
@@ -1236,51 +1318,131 @@
       toggleSidebar(false);
     }
 
-    // ---------- ClassDrop Embedded SSO & Folder Auto-Provision ----------
-    async function syncClassDropFolder(showFeedback = false) {
-      const badgeEl = document.getElementById('classDropFolderBadge');
-      if (badgeEl) badgeEl.textContent = '⏳ Syncing Drive folder…';
-      if (showFeedback) showToast('Syncing ClassDrop folder…');
+    // ---------- Native Assignments Portal (No Iframe, No 2nd Login!) ----------
+    function handleNativeFilePick(input) {
+      const incoming = Array.from(input.files || []);
+      pendingUploadFiles = [...pendingUploadFiles, ...incoming].slice(0, 5);
+      input.value = '';
+      renderCurrentView();
+    }
 
-      let res;
+    function removeNativeFile(idx) {
+      pendingUploadFiles.splice(idx, 1);
+      renderCurrentView();
+    }
+
+    function fileToBase64Raw(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const out = String(reader.result || '');
+          const comma = out.indexOf(',');
+          resolve(comma >= 0 ? out.slice(comma + 1) : out);
+        };
+        reader.onerror = () => reject(new Error('Could not read file'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function setClassDropFilter(filter) {
+      classDropFilesState.filter = filter;
+      renderCurrentView();
+    }
+
+    async function loadClassDropFiles(showFeedback = false) {
+      classDropFilesState.loading = true;
+      classDropFilesState.error = '';
+      if (activeView === 'assignments') renderCurrentView();
+
       try {
-        res = await hub.ensureClassDropSession();
+        const res = await hub.listClassDropFiles();
+        classDropFilesState.loaded = true;
+        classDropFilesState.loading = false;
+        classDropFilesState.files = Array.isArray(res.files) ? res.files : [];
+        if (res.studentFolder && dashboardData?.user) {
+          dashboardData.user.driveFolderName = res.studentFolder;
+          dashboardData.user.driveFolderId = res.folderId || '';
+          classDropSyncStatus = { ok: true, studentFolder: res.studentFolder, folderId: res.folderId || '' };
+        }
+        if (!res.ok) {
+          classDropFilesState.error = res.error || '';
+          classDropSyncStatus = { ok: false, error: res.error || '' };
+        }
+        if (showFeedback) {
+          showToast(res.ok ? `Loaded ${classDropFilesState.files.length} document(s).` : (res.error || 'Using direct Hub mode.'));
+        }
       } catch (err) {
-        const msg = `Sync error: ${err?.message || err}`;
-        if (badgeEl) badgeEl.textContent = msg;
-        showToast(msg);
-        return;
+        classDropFilesState.loaded = true;
+        classDropFilesState.loading = false;
+        classDropFilesState.error = err.message || 'Could not load Drive documents.';
       }
-      if (!res) {
-        if (badgeEl) badgeEl.textContent = 'Empty response from server';
-        if (showFeedback) showToast('Empty response from server.');
-        return;
-      }
-      classDropSyncStatus = res;
-      if (res.ok && res.studentFolder && dashboardData?.user) {
-        dashboardData.user.driveFolderName = res.studentFolder;
-        dashboardData.user.driveFolderId = res.folderId || '';
-      }
-      const statusText = res.ok
-        ? (res.sessionToken ? `📁 ${res.studentFolder || 'Synced'} (SSO ready)` : `📁 ${res.studentFolder || 'Synced'} (no session token)`)
-        : `⚠ ${res.error || 'Folder sync failed'}`;
-      if (badgeEl) badgeEl.textContent = statusText;
-      if (showFeedback || !res.ok) showToast(statusText);
-      pushClassDropSsoToFrame();
+      if (activeView === 'assignments') renderCurrentView();
     }
 
-    function pushClassDropSsoToFrame() {
-      const frame = document.getElementById('classDropFrame');
-      if (!frame || !frame.contentWindow || !classDropSyncStatus || !classDropSyncStatus.sessionToken) return;
-      frame.contentWindow.postMessage({
-        type: 'cvms12_classdrop_session',
-        payload: classDropSyncStatus
-      }, location.origin);
+    async function downloadNativeDoc(fileName, scope, month) {
+      showToast(`Downloading ${fileName}…`);
+      const res = await hub.downloadClassDropPdf({ fileName, scope, month });
+      if (!res.ok || !res.contentBase64) return showToast(res.error || 'Could not download file.');
+      const bin = atob(res.contentBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blob = new Blob([bytes], { type: res.mimeType || 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     }
 
-    function reloadClassDropFrame() {
-      const frame = document.getElementById('classDropFrame');
-      if (frame) frame.src = `${APP_URLS.classDrop}?embedded=1&t=${Date.now()}`;
+    async function handleNativeAssignmentUpload(e) {
+      e.preventDefault();
+      const btn = document.getElementById('cdSubmitBtn');
+      const title = document.getElementById('cdTitle').value.trim();
+      const assignmentId = document.getElementById('cdAssignmentId').value || null;
+      const link = document.getElementById('cdLink').value.trim();
+      const notes = document.getElementById('cdNotes').value.trim();
+
+      if (!pendingUploadFiles.length && !link && !notes) {
+        return showToast('Attach a file, paste a link, or add a note first.');
+      }
+
+      const totalBytes = pendingUploadFiles.reduce((s, f) => s + f.size, 0);
+      if (totalBytes > 7 * 1024 * 1024) {
+        return showToast('Total file size exceeds 7 MB — paste a Google Drive link instead.');
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Uploading & Submitting…';
+      try {
+        const encoded = [];
+        for (const f of pendingUploadFiles) {
+          encoded.push({
+            name: f.name,
+            size: f.size,
+            type: f.type || 'application/octet-stream',
+            contentBase64: await fileToBase64Raw(f)
+          });
+        }
+        const res = await hub.uploadClassDropAssignment({
+          title,
+          assignmentId,
+          link,
+          notes,
+          files: encoded
+        });
+        if (!res.ok) return showToast(res.error || 'Submission failed.');
+        pendingUploadFiles = [];
+        showToast(res.driveUploaded ? 'Submitted to Drive & Teacher Queue (+20 XP)!' : 'Submitted to Teacher Queue (+20 XP)!');
+        await loadAllData(true);
+      } catch (err) {
+        showToast(`Upload failed: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Assignment for Evaluation →';
+      }
     }
 
     // ---------- Teacher Actions ----------
