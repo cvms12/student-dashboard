@@ -495,9 +495,9 @@
             </div>
             <div class="p-5">
               <div class="flex flex-wrap gap-1.5 mb-3.5 text-[10px] font-bold">
-                <span class="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300">🥇 95%+ = ₹50</span>
-                <span class="px-2 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">🥈 90%+ = ₹35</span>
-                <span class="px-2 py-1 rounded-lg bg-orange-500/15 text-orange-800 dark:text-orange-300">🥉 80%+ = ₹20</span>
+                <span class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">💯 100% = ₹10</span>
+                <span class="px-2 py-1 rounded-lg bg-sky-500/15 text-sky-800 dark:text-sky-300">📅 Max 5 times / day</span>
+                <span class="px-2 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">⚡ MathPulse &amp; MathiPie only (XP on all apps)</span>
               </div>
               <div id="walletLedger" class="space-y-1.5 max-h-64 overflow-y-auto text-xs pr-1"></div>
             </div>
@@ -578,7 +578,7 @@
               </div>
             </div>
             <label class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 pt-1">
-              <input id="taReward" type="checkbox" checked class="rounded w-4 h-4 accent-indigo-600" /> Eligible for ₹ reward points (80%+)
+              <input id="taReward" type="checkbox" checked class="rounded w-4 h-4 accent-indigo-600" /> Eligible for ₹10 reward (100% score, max 5/day)
             </label>
             <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-xs shadow-lg shadow-indigo-600/20 transition">
               Publish to All Students
@@ -1007,7 +1007,9 @@
       }
 
       // Wallet
-      document.getElementById('walletMonthTitle').textContent = `${wallet.monthLabel} • Max ₹${wallet.monthlyCap}/mo`;
+      const dailyDone = Number(wallet.dailyRewardsEarned || 0);
+      const dailyMax = Number(wallet.dailyRewardLimit || 5);
+      document.getElementById('walletMonthTitle').textContent = `${wallet.monthLabel} • Today: ${dailyDone}/${dailyMax} • Max ₹${wallet.monthlyCap}/mo`;
       document.getElementById('walletEarned').textContent = `₹${wallet.earnedThisMonth}`;
       document.getElementById('walletRedeemed').textContent = `₹${wallet.redeemedThisMonth}`;
       document.getElementById('walletAvailable').textContent = `₹${wallet.availablePoints}`;
@@ -1015,7 +1017,7 @@
         ...(wallet.entries || []).map((e) => `<div class="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/60 flex justify-between gap-2"><span class="truncate font-medium">${esc(e.reason)}</span><b class="shrink-0 text-emerald-700 dark:text-emerald-300 tabular">${e.points > 0 ? `+₹${e.points}` : `+${e.xp} XP`}</b></div>`),
         ...(wallet.redemptions || []).map((r) => `<div class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/60 flex justify-between gap-2"><span class="truncate font-medium">Redeem: ${esc(r.category)} <span class="opacity-70">(${esc(r.status)})</span></span><b class="shrink-0 text-amber-800 dark:text-amber-300 tabular">-₹${r.points_rupees}</b></div>`)
       ];
-      document.getElementById('walletLedger').innerHTML = ledgerItems.length ? ledgerItems.join('') : `<div class="text-slate-400 py-4 text-center">Score 80%+ in any quiz or assignment to start earning ₹ rewards.</div>`;
+      document.getElementById('walletLedger').innerHTML = ledgerItems.length ? ledgerItems.join('') : `<div class="text-slate-400 py-4 text-center">Score 100% in MathPulse I or MathiPie's AI to earn ₹10 (max 5 times/day).</div>`;
 
       // Saved OpenMath Books
       const booksMap = sharedState?.openmath?.saved_books || {};
