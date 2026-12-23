@@ -243,6 +243,88 @@
     getLaunchContext,
     showToast,
     mountBadge,
+    async requireLogin(opts = {}) {
+      if (typeof document === 'undefined') return null;
+      const hubUrl = getHubUrl();
+      const currentUrl = location.href;
+      const loginUrl = `${hubUrl}${hubUrl.includes('?') ? '&' : '?'}returnTo=${encodeURIComponent(currentUrl)}`;
+
+      const ensureOverlay = (title, message, showButton = false) => {
+        let ov = document.getElementById('cvms12-login-gate');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'cvms12-login-gate';
+          ov.style.cssText =
+            'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;' +
+            'background:linear-gradient(135deg,#0f172a 0%,#0c4a6e 55%,#1e1b4b 100%);color:#f8fafc;' +
+            'font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;';
+          document.body.appendChild(ov);
+        }
+        document.documentElement.style.overflow = 'hidden';
+        ov.innerHTML =
+          `<div style="max-width:420px;width:100%;padding:32px;border-radius:24px;background:rgba(15,23,42,.86);border:1px solid rgba(148,163,184,.28);box-shadow:0 24px 60px rgba(0,0,0,.45);text-align:center;">` +
+          `<div style="width:52px;height:52px;margin:0 auto 16px;border-radius:14px;background:linear-gradient(135deg,#0284c7,#4f46e5);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;letter-spacing:-0.03em;">C12</div>` +
+          `<h2 style="margin:0 0 8px;font-size:21px;font-weight:800;">${escapeHtml(title)}</h2>` +
+          `<p style="margin:0 0 22px;font-size:13px;line-height:1.5;color:#cbd5e1;">${escapeHtml(message)}</p>` +
+          (showButton
+            ? `<a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:12px 24px;border-radius:12px;background:#0284c7;color:#fff;text-decoration:none;font-weight:700;font-size:14px;">Sign In at Student Hub →</a>`
+            : `<div style="font-size:12px;color:#7dd3fc;font-weight:600;">Verifying your session…</div>`) +
+          `</div>`;
+      };
+
+      const removeOverlay = () => {
+        const ov = document.getElementById('cvms12-login-gate');
+        if (ov) ov.remove();
+        document.documentElement.style.overflow = '';
+      };
+
+      const lockAndRedirect = (msg) => {
+        ensureOverlay('Student Hub Login Required', msg || 'Please sign in with your Student Hub account to open this app. Redirecting you now…', true);
+        setTimeout(() => {
+          if (location.href !== loginUrl) location.replace(loginUrl);
+        }, 700);
+      };
+
+      // Immediately show gate while checking session so protected UI never flashes
+      ensureOverlay('Checking Sign-In…', 'Verifying your CVMS12 Student Hub session.', false);
+
+      const session = getSession();
+      if (!session || !session.token) {
+        lockAndRedirect();
+        return null;
+      }
+
+      // Live server verification prevents forged/tampered localStorage values
+      try {
+        const check = await hub.refreshProfile();
+        if (!check || !check.ok || !check.user) {
+          clearSession();
+          lockAndRedirect('Your session expired or is invalid. Please sign in again.');
+          return null;
+        }
+      } catch {
+        // Only unlock if we could not reach API? Fail closed for login enforcement.
+        ensureOverlay('Connection Needed', 'Could not verify your login session right now. Please check your connection or sign in again.', true);
+        return null;
+      }
+
+      removeOverlay();
+
+      // Re-lock immediately if user signs out in another tab
+      const onAuthLoss = (ev) => {
+        if (ev && ev.type === 'auth_changed' && (!ev.payload || !ev.payload.user)) {
+          lockAndRedirect('You signed out in another tab. Redirecting to login…');
+        }
+      };
+      listeners.add(onAuthLoss);
+      window.addEventListener('storage', (e) => {
+        if (e.key === SESSION_KEY && !e.newValue) {
+          lockAndRedirect('You signed out in another tab. Redirecting to login…');
+        }
+      });
+
+      return getUser();
+    },
     onEvent(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

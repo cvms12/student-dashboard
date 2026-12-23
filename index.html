@@ -620,7 +620,25 @@
       else loadStudentDashboard();
     }
 
+    function getSafeReturnUrl() {
+      const raw = new URLSearchParams(location.search).get('returnTo');
+      if (!raw) return null;
+      try {
+        const parsed = new URL(raw);
+        // Only allow redirecting back to apps on the exact same origin (prevents open redirects)
+        if (parsed.origin === location.origin && parsed.href !== location.href) {
+          return parsed.href;
+        }
+      } catch {}
+      return null;
+    }
+
     function enterApp() {
+      const returnUrl = getSafeReturnUrl();
+      if (returnUrl) {
+        location.replace(returnUrl);
+        return;
+      }
       renderShell();
       if (hub.isTeacher()) switchView('teacher');
       else switchView('student');
