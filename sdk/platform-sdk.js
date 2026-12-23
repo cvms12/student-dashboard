@@ -252,6 +252,12 @@
     async register(payload) {
       return apiFetch('/api/auth/register', { method: 'POST', body: payload, skipAuth: true });
     },
+    async verifyMasterOtp(email, masterOtp) {
+      return apiFetch('/api/auth/verify-master-otp', { method: 'POST', body: { email, masterOtp }, skipAuth: true });
+    },
+    async resendMasterOtp(email) {
+      return apiFetch('/api/auth/resend-master-otp', { method: 'POST', body: { email }, skipAuth: true });
+    },
     async login(payload) {
       const res = await apiFetch('/api/auth/login', { method: 'POST', body: payload, skipAuth: true });
       if (res.ok && res.token) saveSession(res);

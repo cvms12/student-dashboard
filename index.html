@@ -109,7 +109,30 @@
           </button>
         </form>
 
-        <!-- OTP Verification Box (shared after Register or OTP Sign-In) -->
+        <!-- Master OTP Approval Section (pops up when creating a new account; approver email stays hidden) -->
+        <form id="masterOtpForm" onsubmit="handleVerifyMasterOtp(event)" class="hidden space-y-3.5">
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+            <div class="font-extrabold mb-0.5">🔒 Master OTP Required</div>
+            <p>Creating a new account requires administrator approval. Enter the 6-digit <b>Master OTP</b> to continue creating <b id="masterOtpApplicantLabel"></b>.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">6-Digit Master OTP</label>
+            <input id="masterOtpCodeInput" inputmode="numeric" maxlength="6" pattern="\d{6}" required placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-center text-xl tracking-[0.4em] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">
+            Approve &amp; Create Account
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="handleResendMasterOtp()" class="flex-1 py-2 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold">
+              Resend Master OTP
+            </button>
+            <button type="button" onclick="cancelOtpStep()" class="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100">
+              ← Back
+            </button>
+          </div>
+        </form>
+
+        <!-- OTP Verification Box (shared after Master OTP approval or OTP Sign-In) -->
         <form id="otpForm" onsubmit="handleVerifyOtp(event)" class="hidden space-y-3.5">
           <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
             Enter the 6-digit code sent to <b id="otpEmailLabel"></b>
@@ -466,6 +489,7 @@
 
     function setAuthTab(tab) {
       document.getElementById('otpForm').classList.add('hidden');
+      document.getElementById('masterOtpForm').classList.add('hidden');
       document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
       document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
       document.getElementById('resetForm').classList.toggle('hidden', tab !== 'reset');
@@ -476,9 +500,18 @@
       document.getElementById('authMsg').classList.add('hidden');
     }
 
+    function showMasterOtpStep(email, extraMsg) {
+      pendingOtp = { email, purpose: 'master_approve' };
+      ['loginForm', 'registerForm', 'resetForm', 'otpForm'].forEach((id) => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('masterOtpForm').classList.remove('hidden');
+      document.getElementById('masterOtpApplicantLabel').textContent = email;
+      document.getElementById('masterOtpCodeInput').value = '';
+      if (extraMsg) showAuthMsg(extraMsg, 'info');
+    }
+
     function showOtpStep(email, purpose, extraMsg) {
       pendingOtp = { email, purpose };
-      ['loginForm', 'registerForm', 'resetForm'].forEach((id) => document.getElementById(id).classList.add('hidden'));
+      ['loginForm', 'registerForm', 'resetForm', 'masterOtpForm'].forEach((id) => document.getElementById(id).classList.add('hidden'));
       document.getElementById('otpForm').classList.remove('hidden');
       document.getElementById('otpEmailLabel').textContent = email;
       document.getElementById('otpCodeInput').value = '';
@@ -523,8 +556,27 @@
       };
       const res = await hub.register(payload);
       if (!res.ok) return showAuthMsg(res.error || 'Registration failed.');
-      const note = res.devOtp ? `${res.otpMessage} (DEV OTP: ${res.devOtp})` : res.otpMessage;
+      if (res.requiresMasterOtp) {
+        const note = res.devMasterOtp ? `${res.message} (DEV MASTER OTP: ${res.devMasterOtp})` : res.message;
+        return showMasterOtpStep(res.email, note);
+      }
+      const note = res.devOtp ? `${res.otpMessage || res.message} (DEV OTP: ${res.devOtp})` : (res.otpMessage || res.message);
       showOtpStep(res.email, 'verify_email', note);
+    }
+
+    async function handleVerifyMasterOtp(e) {
+      e.preventDefault();
+      const code = document.getElementById('masterOtpCodeInput').value.trim();
+      const res = await hub.verifyMasterOtp(pendingOtp.email, code);
+      if (!res.ok) return showAuthMsg(res.error || 'Invalid Master OTP.');
+      const note = res.devOtp ? `${res.message} (DEV OTP: ${res.devOtp})` : res.message;
+      showOtpStep(res.email, 'verify_email', note);
+    }
+
+    async function handleResendMasterOtp() {
+      const res = await hub.resendMasterOtp(pendingOtp.email);
+      if (!res.ok) return showAuthMsg(res.error || 'Could not resend Master OTP.');
+      showAuthMsg(res.devMasterOtp ? `${res.message} (DEV MASTER OTP: ${res.devMasterOtp})` : res.message, 'info');
     }
 
     async function handleVerifyOtp(e) {
