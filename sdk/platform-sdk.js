@@ -197,7 +197,9 @@
       const hubUrl = getHubUrl();
       if (session && session.user) {
         const name = (session.user.fullName || 'Student').split(' ')[0];
-        const pts = session.wallet ? `₹${session.wallet.availablePoints}/${session.wallet.monthlyCap}` : `${session.user.totalXp || 0} XP`;
+        const pts = session.wallet
+          ? `${Number(session.wallet.availableMpc ?? session.wallet.availablePoints ?? 0).toLocaleString()} MPC (₹${session.wallet.availableRupees ?? (Number(session.wallet.availablePoints || 0) / 100)})`
+          : `${session.user.totalXp || 0} XP`;
         const ctx = getLaunchContext();
         const taskTag = ctx.assignmentId ? `<span style="background:#f59e0b;color:#0f172a;padding:3px 7px;border-radius:999px;font-size:10px;font-weight:800;">ASSIGNED</span>` : '';
         wrap.innerHTML =
@@ -400,8 +402,10 @@
         const msg = res.duplicate
           ? 'Already synced to Student Hub.'
           : res.reward && res.reward.awardedPoints > 0
-          ? `Synced! +${res.reward.awardedPoints} Pts (₹${res.reward.awardedPoints}) • +${res.reward.awardedXp} XP`
-          : `Synced to Student Hub! +${res.reward?.awardedXp || 0} XP`;
+          ? `Synced! +${res.reward.awardedPoints.toLocaleString()} MPC (₹${res.reward.awardedRupees ?? (res.reward.awardedPoints / 100)}) • +${res.reward.awardedXp} XP`
+          : res.reward && res.reward.awardedXp > 0
+          ? `Synced! +${res.reward.awardedXp} XP`
+          : 'Synced to Student Hub!';
         showToast(msg, 'success');
       } else {
         showToast(`Sync skipped: ${res.error || 'Try again'}`, 'warn');
@@ -419,6 +423,8 @@
       }
       return res;
     },
+    redeemXpGift: () => apiFetch('/api/rewards/redeem-gift', { method: 'POST' }),
+    convertXpToMpc: () => apiFetch('/api/rewards/convert-xp', { method: 'POST' }),
 
     // Cross-App Shared State
     getSharedState: (namespace, key) =>

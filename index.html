@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <script src="./sdk/platform-sdk.js?v=20261223b"></script>
+  <script src="./sdk/platform-sdk.js?v=20261223c"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
@@ -414,14 +414,12 @@
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Live Sync
-            </span>
+            <span id="syncStatusDot" title="Connected" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20 mr-1"></span>
             <button onclick="refreshCurrentView()" title="Refresh" class="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
-            <button onclick="openRedeemModal()" title="Rewards Wallet" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold tabular-nums transition">
-              <span id="headerWalletBadge">₹0</span>
+            <button onclick="openRedeemModal()" title="MathiPie Coins Wallet" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold tabular-nums transition">
+              <span id="headerWalletBadge">0 MPC • ₹0</span>
             </button>
             <button onclick="toggleTheme()" title="Toggle light/dark mode" class="p-2 rounded-lg text-slate-600 dark:text-amber-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
               <span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span>
@@ -441,11 +439,12 @@
         <h3 class="font-bold text-lg">Redeem Reward Points</h3>
         <button onclick="closeRedeemModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">✕</button>
       </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Available balance this month: <b class="text-emerald-600 dark:text-emerald-400" id="modalAvailLabel">₹0</b> (1 Pt = ₹1).</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Available balance: <b class="text-emerald-600 dark:text-emerald-400" id="modalAvailLabel">0 MPC (₹0)</b> • <b>100 MPC = ₹1</b></p>
       <form onsubmit="handleRedeemSubmit(event)" class="space-y-3 text-xs">
         <div>
-          <label class="block font-semibold mb-1">Points / ₹ Amount</label>
-          <input id="redeemAmount" type="number" min="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <label class="block font-semibold mb-1">MathiPie Coins (MPC) to Redeem</label>
+          <input id="redeemAmount" type="number" min="100" step="100" required oninput="updateRedeemPreview()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <div id="redeemRupeePreview" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">= ₹0</div>
         </div>
         <div>
           <label class="block font-semibold mb-1">Category</label>
@@ -712,6 +711,19 @@
       document.getElementById('teacherNavBtn').classList.toggle('hidden', !isT);
     }
 
+    const mpcText = (mpc) => `${Number(mpc || 0).toLocaleString()} MPC`;
+    const inrText = (mpc) => `₹${(Number(mpc || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+    const bothText = (mpc) => `${mpcText(mpc)} (${inrText(mpc)})`;
+
+    function setSyncStatus(ok, message = '') {
+      const dot = document.getElementById('syncStatusDot');
+      if (!dot) return;
+      dot.className = ok
+        ? 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20 mr-1'
+        : 'inline-block w-2.5 h-2.5 rounded-full bg-rose-500 ring-4 ring-rose-500/25 mr-1 animate-pulse';
+      dot.title = message || (ok ? 'All systems working' : 'Sync issue detected');
+    }
+
     async function enterApp() {
       // Strictly block student accounts from entering Teacher's Mathipie portal
       if (selectedPortal === 'teacher' && !hub.isTeacher()) {
@@ -727,20 +739,33 @@
       await loadAllData();
       navigate(hub.isTeacher() ? 'teacher' : 'home');
       if (autoRefreshTimer) clearInterval(autoRefreshTimer);
-      autoRefreshTimer = setInterval(() => { if (hub.isAuthenticated()) loadAllData(true); }, 25000);
+      // Auto refresh every 1 hour (3,600,000 ms)
+      autoRefreshTimer = setInterval(() => { if (hub.isAuthenticated()) loadAllData(true); }, 3600000);
     }
 
     async function loadAllData(silent = false) {
-      const res = await hub.getDashboard();
-      if (res.ok) {
-        dashboardData = res;
-        updateSidebarBadges();
-      } else if (!silent) {
-        showToast(res.error || 'Could not load dashboard data.');
+      try {
+        const res = await hub.getDashboard();
+        if (res.ok) {
+          dashboardData = res;
+          updateSidebarBadges();
+          setSyncStatus(true, 'Connected');
+        } else {
+          setSyncStatus(false, res.error || 'Sync failed');
+          if (!silent) showToast(res.error || 'Could not load dashboard data.');
+        }
+      } catch (err) {
+        setSyncStatus(false, err.message || 'Network error');
+        if (!silent) showToast('Connection issue — check network.');
       }
       if (hub.isTeacher()) {
-        const t = await hub.teacherOverview();
-        if (t.ok) teacherData = t;
+        try {
+          const t = await hub.teacherOverview();
+          if (t.ok) teacherData = t;
+          else setSyncStatus(false, t.error || 'Teacher sync failed');
+        } catch (err) {
+          setSyncStatus(false, err.message || 'Teacher sync error');
+        }
       }
       if (activeView && dashboardData) renderCurrentView();
     }
@@ -748,11 +773,11 @@
     function updateSidebarBadges() {
       if (!dashboardData) return;
       const w = dashboardData.wallet || {};
-      const s = dashboardData.summary || {};
+      const lvl = w.levelInfo || { level: 1, totalXpFormatted: String(dashboardData.summary?.total_xp || 0) };
       const pending = (dashboardData.assignments || []).filter((a) => !a.latest_status).length;
-      document.getElementById('navDailyChip').textContent = `${w.dailyRewardsEarned || 0}/${w.dailyRewardLimit || 5}`;
-      document.getElementById('navXpChip').textContent = `${s.total_xp || 0}`;
-      document.getElementById('headerWalletBadge').textContent = `₹${w.availablePoints || 0}`;
+      document.getElementById('navDailyChip').textContent = `${Number(w.dailyMpcTotal || 0).toLocaleString()} MPC`;
+      document.getElementById('navXpChip').textContent = `Lv ${lvl.level}`;
+      document.getElementById('headerWalletBadge').textContent = `${Number(w.availableMpc ?? w.availablePoints ?? 0).toLocaleString()} MPC • ${inrText(w.availableMpc ?? w.availablePoints ?? 0)}`;
       const pChip = document.getElementById('navPendingChip');
       pChip.textContent = pending;
       pChip.classList.toggle('hidden', pending === 0);
@@ -781,9 +806,9 @@
       const firstName = (user.fullName || 'Student').split(' ')[0];
 
       const kpis = [
-        { label: 'Available Rewards', value: `₹${wallet.availablePoints || 0}`, bg: 'bg-emerald-50 dark:bg-emerald-950/60', text: 'text-emerald-600 dark:text-emerald-400', icon: '💰' },
-        { label: 'Total XP Earned', value: `${summary.total_xp || 0}`, bg: 'bg-indigo-50 dark:bg-indigo-950/60', text: 'text-indigo-600 dark:text-indigo-400', icon: '⭐' },
-        { label: "Today's ₹10 Rewards", value: `${wallet.dailyRewardsEarned || 0} / ${wallet.dailyRewardLimit || 5}`, bg: 'bg-blue-50 dark:bg-blue-950/60', text: 'text-blue-600 dark:text-blue-400', icon: '🎯' },
+        { label: 'Available MPC (₹)', value: `${Number(wallet.availableMpc ?? wallet.availablePoints ?? 0).toLocaleString()} <span class="text-sm font-semibold text-emerald-600">(${inrText(wallet.availableMpc ?? wallet.availablePoints ?? 0)})</span>`, bg: 'bg-emerald-50 dark:bg-emerald-950/60', text: 'text-emerald-600 dark:text-emerald-400', icon: '💰' },
+        { label: `Total XP (Lv ${wallet.levelInfo?.level || 1})`, value: `${esc(wallet.levelInfo?.totalXpFormatted || summary.total_xp || 0)}`, bg: 'bg-indigo-50 dark:bg-indigo-950/60', text: 'text-indigo-600 dark:text-indigo-400', icon: '⭐' },
+        { label: "Today's MPC", value: `${Number(wallet.dailyMpcTotal || 0).toLocaleString()} <span class="text-xs text-slate-400">(${inrText(wallet.dailyMpcTotal || 0)})</span>`, bg: 'bg-blue-50 dark:bg-blue-950/60', text: 'text-blue-600 dark:text-blue-400', icon: '🎯' },
         { label: 'Learning Time', value: `${studyHrs}h`, bg: 'bg-purple-50 dark:bg-purple-950/60', text: 'text-purple-600 dark:text-purple-400', icon: '⏱️' },
         { label: 'Avg Accuracy', value: `${avg}%`, bg: 'bg-indigo-50 dark:bg-indigo-950/60', text: 'text-indigo-600 dark:text-indigo-400', icon: '📊' },
         { label: 'Completed Tasks', value: `${doneCount}`, bg: 'bg-teal-50 dark:bg-teal-950/60', text: 'text-teal-600 dark:text-teal-400', icon: '✅' },
@@ -893,28 +918,30 @@
         { id: 'mathipie-s-AI', name: "MathiPie's AI", desc: 'Grade 6–8 smart math quiz generator with instant step-by-step grading.', url: APP_URLS.mathiPie, grad: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #ec4899 100%)', icon: '🥧' }
       ];
       const quizSubs = recentSubmissions.filter((s) => !EXCLUDED_REWARD_APPS.has(s.app_id) && s.app_id !== 'mywork-submission');
-      const dailyPct = Math.min(100, Math.round(((wallet.dailyRewardsEarned || 0) / Math.max(1, wallet.dailyRewardLimit || 5)) * 100));
+      const byApp = wallet.dailyByApp || {};
+      const perAppCap = Number(wallet.perAppDailyCap || 1000);
+      const dailyPct = Math.min(100, Math.round(((wallet.dailyMpcTotal || 0) / Math.max(1, wallet.dailyGlobalCap || 30000)) * 100));
 
       return `
         <div class="view-fade space-y-6">
-          <!-- Rewards Wallet Banner -->
+          <!-- MathiPie Coins (MPC) Rewards Wallet Banner -->
           <div class="reward-gradient rounded-2xl p-6 text-white shadow-lg grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
             <div class="md:col-span-7">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-200">Rewards Wallet • ${esc(wallet.monthLabel)}</div>
-              <div class="text-3xl font-extrabold mt-1 tabular-nums">₹${wallet.availablePoints || 0} <span class="text-sm font-medium text-emerald-100">available</span></div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-200">MathiPie Coins (MPC) • 100 MPC = ₹1 • ${esc(wallet.monthLabel)}</div>
+              <div class="text-3xl font-extrabold mt-1 tabular-nums">${Number(wallet.availableMpc ?? wallet.availablePoints ?? 0).toLocaleString()} MPC <span class="text-base font-bold text-emerald-100">(${inrText(wallet.availableMpc ?? wallet.availablePoints ?? 0)})</span></div>
               <div class="flex flex-wrap gap-2 mt-3 text-[11px] font-bold">
-                <span class="px-2.5 py-1 rounded-full bg-white/15">💯 100% = ₹10</span>
-                <span class="px-2.5 py-1 rounded-full bg-white/15">📅 Max 5 times / day</span>
-                <span class="px-2.5 py-1 rounded-full bg-white/15">Cap: ₹${wallet.earnedThisMonth || 0} / ₹${wallet.monthlyCap || 500} mo</span>
+                <span class="px-2.5 py-1 rounded-full bg-white/15">MathPulse HW: ${Number(byApp['math-pulse-I'] || 0).toLocaleString()}/${perAppCap.toLocaleString()} MPC</span>
+                <span class="px-2.5 py-1 rounded-full bg-white/15">MathiPie HW: ${Number(byApp['mathipie-s-AI'] || 0).toLocaleString()}/${perAppCap.toLocaleString()} MPC</span>
+                <span class="px-2.5 py-1 rounded-full bg-white/15">Assignments: ${Number(byApp['mywork-submission'] || 0).toLocaleString()}/${perAppCap.toLocaleString()} MPC</span>
               </div>
             </div>
             <div class="md:col-span-5 bg-white/10 border border-white/15 rounded-2xl p-4 space-y-2.5">
               <div class="flex justify-between text-xs font-bold">
-                <span>Today's ₹10 Rewards</span>
-                <span class="tabular-nums">${wallet.dailyRewardsEarned || 0} / ${wallet.dailyRewardLimit || 5}</span>
+                <span>Monthly Cap</span>
+                <span class="tabular-nums">${Number(wallet.earnedThisMonth || 0).toLocaleString()} / ${Number(wallet.monthlyCap || 500000).toLocaleString()} MPC (${inrText(wallet.earnedThisMonth || 0)})</span>
               </div>
-              <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden"><div class="h-full bg-white rounded-full" style="width:${dailyPct}%"></div></div>
-              <button onclick="openRedeemModal()" class="w-full py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-bold transition">Redeem Rewards (₹${wallet.availablePoints || 0})</button>
+              <div class="w-full h-2 rounded-full bg-white/20 overflow-hidden"><div class="h-full bg-white rounded-full" style="width:${Math.min(100, Math.round(((wallet.earnedThisMonth || 0) / Math.max(1, wallet.monthlyCap || 500000)) * 100))}%"></div></div>
+              <button onclick="openRedeemModal()" class="w-full py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-bold transition">Redeem ${bothText(wallet.availableMpc ?? wallet.availablePoints ?? 0)}</button>
             </div>
           </div>
 
@@ -1141,44 +1168,49 @@
 
     function renderXpView() {
       if (!dashboardData) return `<div class="p-10 text-center text-sm text-slate-400">Loading XP…</div>`;
-      const { summary, wallet, apps, appStats } = dashboardData;
-      const xp = Number(summary.total_xp || 0);
-      const level = Math.floor(xp / 250) + 1;
-      const inLevel = xp % 250;
-      const pct = Math.round((inLevel / 250) * 100);
+      const { wallet, apps, appStats } = dashboardData;
+      const lvl = wallet.levelInfo || {
+        level: 1, totalXpFormatted: '0', xpInLevelFormatted: '0', xpForNextLevelFormatted: '10',
+        progressPct: 0, canRedeemGift: false, nextGiftLevel: 101, convertibleMpcFromXp: 0
+      };
       const statMap = Object.fromEntries((appStats || []).map((s) => [s.app_id, s]));
 
       return `
         <div class="view-fade space-y-6">
-          <div class="hero-gradient rounded-2xl p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">Level ${level} Learner</span>
-              <div class="text-4xl font-extrabold mt-2 tabular-nums">${xp} XP</div>
-              <p class="text-xs text-blue-100 mt-1">${250 - inLevel} XP to reach Level ${level + 1} • Earned across all 5 apps</p>
-              <div class="w-full max-w-sm h-2.5 bg-white/20 rounded-full overflow-hidden mt-3"><div class="h-full bg-white rounded-full" style="width:${pct}%"></div></div>
+          <div class="hero-gradient rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div class="flex-1 min-w-0">
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">Level ${lvl.level} Learner • Doubles Every Level</span>
+              <div class="text-4xl font-extrabold mt-2 tabular-nums">${esc(lvl.totalXpFormatted)} XP</div>
+              <p class="text-xs text-blue-100 mt-1">${esc(lvl.xpInLevelFormatted)} / ${esc(lvl.xpForNextLevelFormatted)} XP to reach Level ${lvl.level + 1} • Earned on 90%+ scores only</p>
+              <div class="w-full max-w-md h-2.5 bg-white/20 rounded-full overflow-hidden mt-3"><div class="h-full bg-white rounded-full" style="width:${lvl.progressPct}%"></div></div>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <button onclick="handleConvertXp()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">Convert XP → MPC (10^30 XP = 1,000 MPC)</button>
+                ${lvl.canRedeemGift ? `<button onclick="handleRedeemGift()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition">🎁 Redeem 100-Level Gift</button>` : `<span class="px-3 py-2 rounded-xl bg-black/20 text-[11px] font-semibold">🎁 Gift unlocks at Level ${lvl.nextGiftLevel}</span>`}
+              </div>
             </div>
-            <div class="text-center bg-white/10 border border-white/20 rounded-2xl px-6 py-4">
+            <div class="text-center bg-white/10 border border-white/20 rounded-2xl px-6 py-4 shrink-0">
               <div class="text-3xl">⭐</div>
-              <div class="text-xs font-bold mt-1">All Apps Count</div>
-              <div class="text-[10px] text-blue-100">XP never capped</div>
+              <div class="text-xs font-bold mt-1">10 → 20 → 40 → 80…</div>
+              <div class="text-[10px] text-blue-100">90%+ on 3 eligible apps</div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             ${apps.map((ap) => {
               const st = statMap[ap.id];
+              const isOff = EXCLUDED_REWARD_APPS.has(ap.id);
               return `
                 <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 shadow-xs">
                   <div class="text-2xl mb-2">${esc(ap.icon)}</div>
                   <div class="text-xs font-bold">${esc(ap.short_name)}</div>
                   <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">${st ? `${st.attempts} activities` : '0 activities'}</div>
-                  <div class="mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${EXCLUDED_REWARD_APPS.has(ap.id) ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300'}">${EXCLUDED_REWARD_APPS.has(ap.id) ? 'XP Only' : ap.id === 'mywork-submission' ? 'XP + ₹10 (Graded 100%)' : 'XP + ₹10 (100%)'}</div>
+                  <div class="mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${isOff ? 'bg-slate-100 dark:bg-slate-800 text-slate-500' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300'}">${isOff ? 'No XP / MPC' : 'XP (90%+) + 1,000 MPC/day'}</div>
                 </div>`;
             }).join('')}
           </div>
 
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-            <h3 class="text-sm font-bold mb-3">XP &amp; Points History</h3>
+            <h3 class="text-sm font-bold mb-3">XP &amp; MathiPie Coins (MPC) History</h3>
             <div class="space-y-2 text-xs max-h-96 overflow-y-auto pr-1">
               ${(wallet.entries || []).length ? wallet.entries.map((e) => `
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-3">
@@ -1187,10 +1219,10 @@
                     <div class="text-[10px] text-slate-400">${esc(new Date(e.created_at).toLocaleString())}</div>
                   </div>
                   <div class="shrink-0 flex items-center gap-2 tabular-nums">
-                    <span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 font-bold">+${e.xp} XP</span>
-                    ${e.points > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 font-bold">+₹${e.points}</span>` : ''}
+                    ${e.xp > 0 ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 font-bold">+${e.xp} XP</span>` : ''}
+                    ${e.points > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 font-bold">+${bothText(e.points)}</span>` : ''}
                   </div>
-                </div>`).join('') : `<div class="py-8 text-center text-slate-400">Complete any quiz, assignment or session to start earning XP!</div>`}
+                </div>`).join('') : `<div class="py-8 text-center text-slate-400">Score 90%+ in MathPulse I, MathiPie's AI, or evaluated Assignments to earn XP!</div>`}
             </div>
           </div>
         </div>`;
@@ -1312,7 +1344,7 @@
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Students</div><div class="text-2xl font-bold tabular-nums mt-1">${students.length}</div></div>
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Submissions</div><div class="text-2xl font-bold text-blue-600 tabular-nums mt-1">${totalSubs}</div></div>
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Class Avg</div><div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${avgClass}%</div></div>
-            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Rewards Issued</div><div class="text-2xl font-bold text-emerald-600 tabular-nums mt-1">₹${totalRewards}</div></div>
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Rewards Issued</div><div class="text-lg font-bold text-emerald-600 tabular-nums mt-1">${bothText(totalRewards)}</div></div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -1440,8 +1472,8 @@
                     <td class="py-2.5 pr-3 tabular-nums">${st.total_submissions}</td>
                     <td class="py-2.5 pr-3 font-bold text-blue-600 tabular-nums">${st.avg_percentage}%</td>
                     <td class="py-2.5 pr-3 tabular-nums">${st.total_xp}</td>
-                    <td class="py-2.5 pr-3 font-bold text-emerald-600 tabular-nums">₹${st.earned_this_month}</td>
-                    <td class="py-2.5 text-amber-600 tabular-nums">₹${st.redeemed_this_month}</td>
+                    <td class="py-2.5 pr-3 font-bold text-emerald-600 tabular-nums">${bothText(st.earned_this_month)}</td>
+                    <td class="py-2.5 text-amber-600 tabular-nums">${bothText(st.redeemed_this_month)}</td>
                   </tr>`).join('') : `<tr><td colspan="9" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
               </tbody>
             </table>
@@ -1712,11 +1744,29 @@
 
     // ---------- Redeem Modal ----------
     function openRedeemModal() {
-      const avail = dashboardData?.wallet?.availablePoints || 0;
-      document.getElementById('modalAvailLabel').textContent = `₹${avail}`;
-      document.getElementById('redeemAmount').max = Math.max(1, avail);
-      document.getElementById('redeemAmount').value = Math.min(50, avail) || '';
+      const avail = Number(dashboardData?.wallet?.availableMpc ?? dashboardData?.wallet?.availablePoints ?? 0);
+      document.getElementById('modalAvailLabel').textContent = bothText(avail);
+      document.getElementById('redeemAmount').max = Math.max(100, avail);
+      document.getElementById('redeemAmount').value = avail >= 1000 ? 1000 : (avail >= 100 ? Math.floor(avail / 100) * 100 : '');
+      updateRedeemPreview();
       document.getElementById('redeemModal').classList.remove('hidden');
+    }
+    function updateRedeemPreview() {
+      const val = Number(document.getElementById('redeemAmount').value || 0);
+      const el = document.getElementById('redeemRupeePreview');
+      if (el) el.textContent = `= ${inrText(val)} (100 MPC = ₹1)`;
+    }
+    async function handleConvertXp() {
+      const res = await hub.convertXpToMpc();
+      if (!res.ok) return showToast(res.error || 'Cannot convert XP yet.');
+      showToast(`Converted +${bothText(res.convertedMpc)}!`);
+      loadAllData(true);
+    }
+    async function handleRedeemGift() {
+      const res = await hub.redeemXpGift();
+      if (!res.ok) return showToast(res.error || 'Gift milestone not reached yet.');
+      showToast('100-Level Instructor Gift request submitted!');
+      loadAllData(true);
     }
     function closeRedeemModal() { document.getElementById('redeemModal').classList.add('hidden'); }
     async function handleRedeemSubmit(e) {
