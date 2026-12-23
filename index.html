@@ -57,34 +57,92 @@
 <body class="bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200">
 
   <!-- ================================================================== -->
-  <!-- AUTH SCREEN (Preserves Email/Roll No + Password + Master OTP + OTP)-->
+  <!-- PORTAL SELECTOR SCREEN (Student's Mathipie vs Teacher's Mathipie)  -->
   <!-- ================================================================== -->
-  <section id="authSection" class="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#f1f5f9] dark:bg-slate-950">
+  <section id="portalSelector" class="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#f1f5f9] dark:bg-slate-950 relative">
+    <button onclick="toggleTheme()" title="Toggle theme" class="absolute top-5 right-5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-sm">
+      <span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span>
+    </button>
+
+    <div class="max-w-4xl w-full space-y-8 view-fade">
+      <div class="text-center space-y-3">
+        <div class="w-16 h-16 mx-auto rounded-full logo-gradient p-[2.5px] shadow-xl">
+          <div class="w-full h-full rounded-full bg-[#18202c] flex flex-col items-center justify-center leading-none">
+            <span class="text-white font-extrabold text-xl">π</span>
+            <span class="text-[7px] font-bold tracking-widest text-indigo-300 mt-0.5">MATH</span>
+          </div>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">Welcome to Mathipie</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">Choose your portal to sign in. Both portals connect securely to the same live learning database.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Student's Mathipie Card -->
+        <button onclick="openPortal('student')" class="group text-left p-7 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border-2 border-slate-200/80 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 shadow-lg hover:shadow-xl transition-all flex flex-col justify-between gap-6">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white text-2xl flex items-center justify-center shadow-lg shadow-blue-500/25 mb-5">🎓</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">Student Portal</div>
+            <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">Student's Mathipie</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+              Access MathPulse I, MathiPie's AI, Assignments, Drive uploads, Total XP &amp; ₹10/100% rewards.
+            </p>
+          </div>
+          <div class="inline-flex items-center gap-2 text-sm font-bold text-blue-600 dark:text-blue-400">
+            Continue as Student <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+
+        <!-- Teacher's Mathipie Card -->
+        <button onclick="openPortal('teacher')" class="group text-left p-7 sm:p-8 rounded-3xl bg-[#18202c] text-white border-2 border-slate-700/80 hover:border-violet-400 shadow-lg hover:shadow-xl transition-all flex flex-col justify-between gap-6 relative overflow-hidden">
+          <div class="absolute -bottom-16 -right-16 w-48 h-48 rounded-full bg-violet-600/25 blur-3xl pointer-events-none"></div>
+          <div class="relative">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-2xl flex items-center justify-center shadow-lg shadow-violet-500/30 mb-5">🛡️</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-violet-300 mb-1">Educator &amp; Admin Portal</div>
+            <h2 class="text-2xl font-extrabold group-hover:text-violet-300 transition">Teacher's Mathipie</h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+              Evaluate Drive uploads, award ₹10 rewards, publish assignments, approve redemptions &amp; export CSV reports.
+            </p>
+          </div>
+          <div class="relative inline-flex items-center gap-2 text-sm font-bold text-violet-300">
+            Continue as Teacher <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- AUTH SCREEN (Separate Student vs Teacher Login Window)             -->
+  <!-- ================================================================== -->
+  <section id="authSection" class="hidden min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#f1f5f9] dark:bg-slate-950">
     <div class="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-      <!-- Left Branded Panel (matches dark sidebar aesthetic) -->
-      <div class="lg:col-span-5 bg-[#18202c] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+      <!-- Left Branded Panel (adapts per portal) -->
+      <div id="authBrandPanel" class="lg:col-span-5 bg-[#18202c] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
         <div class="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-blue-600/20 blur-3xl pointer-events-none"></div>
         <div class="absolute -top-20 -left-20 w-60 h-60 rounded-full bg-purple-600/20 blur-3xl pointer-events-none"></div>
         <div class="relative">
+          <button type="button" onclick="openPortal(null)" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white mb-6 transition">
+            ← Switch Portal
+          </button>
           <div class="w-16 h-16 rounded-full logo-gradient p-[2.5px] shadow-xl mb-5">
             <div class="w-full h-full rounded-full bg-[#18202c] flex flex-col items-center justify-center leading-none">
-              <span class="text-white font-extrabold text-lg">π</span>
-              <span class="text-[7px] font-bold tracking-widest text-indigo-300 mt-0.5">MATH</span>
+              <span id="authBrandGlyph" class="text-white font-extrabold text-xl">π</span>
+              <span id="authBrandTag" class="text-[7px] font-bold tracking-widest text-indigo-300 mt-0.5">MATH</span>
             </div>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">Student's Mathipie</h1>
-          <p class="text-sm text-slate-300 mt-3 leading-relaxed">
-            One login for your MathPulse I, MathiPie's AI, ClassDrop assignments, OpenMath Library &amp; CoBrowser live sessions.
+          <h1 id="authBrandTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">Student's Mathipie</h1>
+          <p id="authBrandDesc" class="text-sm text-slate-300 mt-3 leading-relaxed">
+            One login for your MathPulse I, MathiPie's AI, Assignments, OpenMath Library &amp; CoBrowser live sessions.
           </p>
-          <div class="mt-7 space-y-2.5 text-xs text-slate-200">
+          <div id="authBrandBullets" class="mt-7 space-y-2.5 text-xs text-slate-200">
             <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> 100% score = <b>₹10</b> (max 5/day, ₹500/mo cap)</div>
-            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> ClassDrop assignments synced automatically</div>
+            <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Native Google Drive assignments synced</div>
             <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> XP collection across all 5 learning apps</div>
             <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Secure OTP + Master approval for new users</div>
           </div>
         </div>
         <div class="relative mt-8 pt-4 border-t border-white/10 text-[11px] text-slate-400">
-          24/7 Cloud Sync • Single Sign-On
+          24/7 Cloud Sync • Shared Role-Protected Database
         </div>
       </div>
 
@@ -100,7 +158,7 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-5 text-xs font-semibold">
+        <div id="authTabBar" class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-5 text-xs font-semibold">
           <button onclick="setAuthTab('login')" id="tabLogin" class="py-2 rounded-lg tab-active transition">Sign In</button>
           <button onclick="setAuthTab('register')" id="tabRegister" class="py-2 rounded-lg text-slate-600 dark:text-slate-300 transition">Register</button>
           <button onclick="setAuthTab('reset')" id="tabReset" class="py-2 rounded-lg text-slate-600 dark:text-slate-300 transition">Reset Pass</button>
@@ -413,6 +471,8 @@
   <script>
     const hub = window.CVMS12Hub;
     let pendingOtp = { email: '', purpose: 'login' };
+    let selectedPortal = new URLSearchParams(location.search).get('portal') || (new URLSearchParams(location.search).get('returnTo') ? 'student' : null);
+    if (selectedPortal !== 'student' && selectedPortal !== 'teacher') selectedPortal = null;
     let activeView = 'home';
     let dashboardData = null;
     let teacherData = null;
@@ -461,7 +521,48 @@
       el.textContent = text;
     }
 
+    function openPortal(portal) {
+      selectedPortal = portal === 'student' || portal === 'teacher' ? portal : null;
+      const url = new URL(location.href);
+      if (selectedPortal) url.searchParams.set('portal', selectedPortal);
+      else url.searchParams.delete('portal');
+      history.replaceState({}, '', url.toString());
+      setAuthTab('login');
+      renderShell();
+    }
+
+    function applyAuthPortalBranding() {
+      const isTeacherPortal = selectedPortal === 'teacher';
+      document.getElementById('authBrandTitle').textContent = isTeacherPortal ? "Teacher's Mathipie" : "Student's Mathipie";
+      document.getElementById('authBrandGlyph').textContent = isTeacherPortal ? '🛡️' : 'π';
+      document.getElementById('authBrandTag').textContent = isTeacherPortal ? 'ADMIN' : 'MATH';
+      document.getElementById('authBrandDesc').textContent = isTeacherPortal
+        ? 'Dedicated educator portal for evaluating assignments, publishing tasks, approving rewards & viewing class reports.'
+        : "One login for your MathPulse I, MathiPie's AI, Assignments, OpenMath Library & CoBrowser live sessions.";
+      document.getElementById('authBrandPanel').style.background = isTeacherPortal
+        ? 'linear-gradient(155deg, #0f172a 0%, #312e81 60%, #4c1d95 100%)'
+        : '#18202c';
+      document.getElementById('authBrandBullets').innerHTML = isTeacherPortal
+        ? `<div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-violet-400"></span> Teacher &amp; Admin accounts only</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Evaluate uploads &amp; credit ₹10 on 100%</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span> Live CSV reports &amp; Drive folder links</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Same shared live database (role-locked)</div>`
+        : `<div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> 100% score = <b>₹10</b> (max 5/day, ₹500/mo cap)</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Native Google Drive assignments synced</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-purple-400"></span> XP collection across all 5 learning apps</div>
+           <div class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Secure OTP + Master approval for new users</div>`;
+      // Hide public Register tab on Teacher's Mathipie portal
+      const tabBar = document.getElementById('authTabBar');
+      const regTab = document.getElementById('tabRegister');
+      regTab.classList.toggle('hidden', isTeacherPortal);
+      tabBar.className = isTeacherPortal
+        ? 'grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-5 text-xs font-semibold'
+        : 'grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-5 text-xs font-semibold';
+      document.getElementById('loginIdentifier').placeholder = isTeacherPortal ? 'teacher@example.com' : 'student@example.com or G8-01';
+    }
+
     function setAuthTab(tab) {
+      if (selectedPortal === 'teacher' && tab === 'register') tab = 'login';
       document.getElementById('otpForm').classList.add('hidden');
       document.getElementById('masterOtpForm').classList.add('hidden');
       document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
@@ -469,10 +570,10 @@
       document.getElementById('resetForm').classList.toggle('hidden', tab !== 'reset');
       ['Login', 'Register', 'Reset'].forEach((t) => {
         document.getElementById(`tab${t}`).className =
-          t.toLowerCase() === tab ? 'py-2 rounded-lg tab-active transition' : 'py-2 rounded-lg text-slate-600 dark:text-slate-300 transition';
+          `${selectedPortal === 'teacher' && t === 'Register' ? 'hidden ' : ''}${t.toLowerCase() === tab ? 'py-2 rounded-lg tab-active transition' : 'py-2 rounded-lg text-slate-600 dark:text-slate-300 transition'}`;
       });
       const headings = {
-        login: ['Sign In', 'Enter your account details to continue.'],
+        login: [selectedPortal === 'teacher' ? "Teacher's Mathipie Sign In" : "Student's Mathipie Sign In", 'Enter your account details to continue.'],
         register: ['Create Account', 'New accounts require a Master OTP approval.'],
         reset: ['Reset Password', 'Verify with a 6-digit OTP sent to your email.']
       };
@@ -594,16 +695,29 @@
 
     function renderShell() {
       const authed = hub.isAuthenticated();
-      document.getElementById('authSection').classList.toggle('hidden', authed);
+      document.getElementById('portalSelector').classList.toggle('hidden', authed || Boolean(selectedPortal));
+      document.getElementById('authSection').classList.toggle('hidden', authed || !selectedPortal);
       document.getElementById('appShell').classList.toggle('hidden', !authed);
-      if (!authed) return;
+      if (!authed) {
+        if (selectedPortal) applyAuthPortalBranding();
+        return;
+      }
       const u = hub.getUser() || {};
-      document.getElementById('sidebarUserName').textContent = u.fullName || u.email || 'Student';
+      const isT = hub.isTeacher();
+      document.getElementById('sidebarUserName').textContent = u.fullName || u.email || (isT ? 'Teacher' : 'Student');
       document.getElementById('sidebarUserRole').textContent = (u.role || 'student').toUpperCase();
-      document.getElementById('teacherNavBtn').classList.toggle('hidden', !hub.isTeacher());
+      document.getElementById('teacherNavBtn').classList.toggle('hidden', !isT);
     }
 
     async function enterApp() {
+      // Strictly block student accounts from entering Teacher's Mathipie portal
+      if (selectedPortal === 'teacher' && !hub.isTeacher()) {
+        await hub.logout();
+        renderShell();
+        setAuthTab('login');
+        showAuthMsg("Access denied: Student accounts must sign in through Student's Mathipie.");
+        return;
+      }
       const returnUrl = getSafeReturnUrl();
       if (returnUrl) { location.replace(returnUrl); return; }
       renderShell();
@@ -1516,6 +1630,7 @@
 
     // Boot
     renderShell();
+    if (selectedPortal && !hub.isAuthenticated()) setAuthTab('login');
     if (hub.isAuthenticated()) enterApp();
   </script>
 </body>
