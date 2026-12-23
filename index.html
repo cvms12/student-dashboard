@@ -964,7 +964,7 @@
                           <div class="font-semibold truncate">📄 ${esc(f.name)}</div>
                           <div class="text-[10px] text-slate-400 mt-0.5">${f.scope === 'shared' ? 'Shared Doc' : 'My Folder'}${f.month ? ` • ${esc(f.month)}` : ''}</div>
                         </div>
-                        <button type="button" onclick="downloadNativeDoc('${esc(f.name)}','${esc(f.scope || 'shared')}','${esc(f.month || '')}')" class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition">Download</button>
+                        <button type="button" onclick="downloadNativeDoc('${esc(f.id || '')}','${esc(f.name)}')" class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition">Download</button>
                       </div>`).join('')
                   : `<div class="py-10 px-4 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-slate-400">
                       ${classDropFilesState.error ? `<div class="mb-2 text-amber-600 dark:text-amber-400 font-semibold">${esc(classDropFilesState.error)}</div>` : 'No Drive documents found yet.'}
@@ -1379,9 +1379,10 @@
       if (activeView === 'assignments') renderCurrentView();
     }
 
-    async function downloadNativeDoc(fileName, scope, month) {
+    async function downloadNativeDoc(fileId, fileName) {
+      if (!fileId) return showToast('File ID missing — click Refresh.');
       showToast(`Downloading ${fileName}…`);
-      const res = await hub.downloadClassDropPdf({ fileName, scope, month });
+      const res = await hub.downloadClassDropPdf({ fileId, fileName });
       if (!res.ok || !res.contentBase64) return showToast(res.error || 'Could not download file.');
       const bin = atob(res.contentBase64);
       const bytes = new Uint8Array(bin.length);
