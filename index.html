@@ -4,41 +4,139 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CVMS12 Student Hub — Unified Learning Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
   <script src="./sdk/platform-sdk.js"></script>
   <style>
-    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .glass { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(12px); }
-    .tab-active { background: #0f172a; color: #fff; }
+    html, body { font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .aurora-bg {
+      background-color: #f4f7fb;
+      background-image:
+        radial-gradient(at 8% 12%, rgba(14, 165, 233, 0.14) 0px, transparent 42%),
+        radial-gradient(at 92% 8%, rgba(99, 102, 241, 0.14) 0px, transparent 40%),
+        radial-gradient(at 78% 92%, rgba(16, 185, 129, 0.12) 0px, transparent 42%),
+        radial-gradient(at 15% 88%, rgba(168, 85, 247, 0.08) 0px, transparent 42%);
+    }
+    .dark .aurora-bg {
+      background-color: #0b1120;
+      background-image:
+        radial-gradient(at 10% 10%, rgba(14, 165, 233, 0.16) 0px, transparent 45%),
+        radial-gradient(at 90% 10%, rgba(99, 102, 241, 0.18) 0px, transparent 42%),
+        radial-gradient(at 80% 90%, rgba(16, 185, 129, 0.10) 0px, transparent 45%);
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .dark .glass {
+      background: rgba(15, 23, 42, 0.78);
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+    }
+    .dark .card {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      box-shadow: 0 8px 28px -12px rgba(0, 0, 0, 0.45);
+    }
+    .hover-lift { transition: transform 0.2s cubic-bezier(.22,.61,.36,1), box-shadow 0.2s ease, border-color 0.2s ease; }
+    .hover-lift:hover { transform: translateY(-3px); box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.16); }
+    .dark .hover-lift:hover { box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.55); }
+    .tab-active {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #fff;
+      box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.45);
+    }
+    .dark .tab-active {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+    }
+    .hero-dots {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.18) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .reward-card {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 48%, #0f766e 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .reward-card::before {
+      content: "";
+      position: absolute;
+      inset: -40% -20% auto auto;
+      width: 240px;
+      height: 240px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(255,255,255,0.22), transparent 65%);
+      pointer-events: none;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeUp 0.35s ease-out both; }
+    .ring-track { stroke: rgba(255, 255, 255, 0.22); }
+    .ring-progress { transition: stroke-dashoffset 0.7s cubic-bezier(.22,.61,.36,1); }
+    /* Thin custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
   </style>
 </head>
-<body class="min-h-screen bg-gradient-to-br from-slate-50 via-sky-50/70 to-indigo-50 text-slate-900">
+<body class="min-h-screen aurora-bg text-slate-900 dark:text-slate-100 transition-colors duration-200">
 
-  <!-- Top Navbar -->
-  <header class="sticky top-0 z-40 border-b border-slate-200/80 glass">
+  <!-- Top Glass Navbar -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/70 dark:border-slate-800/80 glass">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-600 to-indigo-600 text-white font-black text-lg flex items-center justify-center shadow-sm">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 text-white font-extrabold text-sm tracking-tight flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
           C12
         </div>
-        <div>
-          <h1 class="font-extrabold text-base sm:text-lg leading-tight tracking-tight">CVMS12 Student Hub</h1>
-          <p class="text-[11px] text-slate-500 font-medium hidden sm:block">All 5 learning apps • SSO • Auto-updated points &amp; reports</p>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-sm sm:text-base leading-tight tracking-tight truncate">CVMS12 Student Hub</h1>
+            <span id="liveSyncPill" class="hidden md:inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Live Sync
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block">5 connected learning apps • Single Sign-On • Auto-updated reports</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2">
-        <span id="liveSyncPill" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Live Sync
-        </span>
-        <button onclick="openSettingsModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">
-          ⚙ API
+        <button onclick="toggleTheme()" id="themeBtn" title="Toggle Dark Mode" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-sm transition">
+          🌙
+        </button>
+        <button onclick="openSettingsModal()" title="API Settings" class="text-xs font-bold px-3 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+          ⚙ <span class="hidden sm:inline">API</span>
         </button>
         <div id="navUserArea" class="hidden items-center gap-2">
-          <span id="navRoleBadge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-full bg-indigo-100 text-indigo-800"></span>
-          <button onclick="switchView('student')" id="navStudentBtn" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">Student View</button>
-          <button onclick="switchView('teacher')" id="navTeacherBtn" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Teacher Console</button>
-          <button onclick="handleLogout()" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100">Log Out</button>
+          <div class="hidden lg:flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700">
+            <div id="navAvatar" class="w-7 h-7 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">S</div>
+            <span id="navRoleBadge" class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300"></span>
+          </div>
+          <div class="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700" id="viewSwitcherWrap">
+            <button onclick="switchView('student')" id="navStudentBtn" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg transition">Student</button>
+            <button onclick="switchView('teacher')" id="navTeacherBtn" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg transition">Teacher</button>
+          </div>
+          <button onclick="handleLogout()" class="text-xs font-bold px-3 h-9 rounded-xl border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 bg-rose-50/90 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition">
+            Log Out
+          </button>
         </div>
       </div>
     </div>
@@ -47,128 +145,160 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
 
     <!-- API Warning Banner -->
-    <div id="apiConfigBanner" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div id="apiConfigBanner" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div>
         <div class="font-extrabold text-sm">Backend Worker URL not set yet</div>
-        <p class="text-xs text-amber-800 mt-0.5">Click <b>⚙ API</b> to paste your deployed Cloudflare Worker URL (e.g., <code>https://cvms12-student-hub-api.&lt;you&gt;.workers.dev</code>) or <code>http://127.0.0.1:8787</code> for local testing.</p>
+        <p class="text-xs opacity-85 mt-0.5">Click <b>⚙ API</b> to enter your deployed Cloudflare Worker URL.</p>
       </div>
-      <button onclick="openSettingsModal()" class="shrink-0 text-xs font-bold px-4 py-2 rounded-xl bg-amber-600 text-white hover:bg-amber-700">Configure API URL</button>
+      <button onclick="openSettingsModal()" class="shrink-0 text-xs font-bold px-4 py-2 rounded-xl bg-amber-600 text-white hover:bg-amber-700 transition">Configure API URL</button>
     </div>
 
     <!-- ================================================================ -->
-    <!-- AUTH VIEW (Email / Roll No + Password + 6-Digit OTP)             -->
+    <!-- AUTH VIEW (Email / Roll No + Password + Master OTP + Email OTP)  -->
     <!-- ================================================================ -->
-    <section id="authSection" class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div class="lg:col-span-6 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-900 via-sky-950 to-indigo-950 text-white shadow-xl">
-        <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 mb-4">
-          Single Sign-On for cvms12.github.io
-        </span>
-        <h2 class="text-2xl sm:text-3xl font-black leading-tight mb-3">
-          One login. All 5 apps connected automatically.
-        </h2>
-        <p class="text-sm text-slate-300 leading-relaxed mb-6">
-          Sign in once with your Email (or Roll No), Password, and 6-digit Email OTP. Your assignments, XP, weak topics, saved textbooks, and monthly <b>₹500 rewards wallet</b> update live across every app.
-        </p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div class="p-3 rounded-xl bg-white/10 border border-white/10"><b>⚡ MathPulse I</b><div class="text-slate-300 mt-0.5">Auto-syncs HW/CW scores &amp; weak topics</div></div>
-          <div class="p-3 rounded-xl bg-white/10 border border-white/10"><b>🥧 MathiPie's AI</b><div class="text-slate-300 mt-0.5">Auto-syncs smart quizzes &amp; analytics</div></div>
-          <div class="p-3 rounded-xl bg-white/10 border border-white/10"><b>📁 ClassDrop</b><div class="text-slate-300 mt-0.5">Links PDF submissions &amp; ₹500 wallet</div></div>
-          <div class="p-3 rounded-xl bg-white/10 border border-white/10"><b>📚 OpenMath + 🌐 CoBrowser</b><div class="text-slate-300 mt-0.5">Cloud saved books &amp; live sessions</div></div>
+    <section id="authSection" class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch animate-fade-up">
+      <!-- Showcase Hero -->
+      <div class="lg:col-span-6 relative overflow-hidden p-7 sm:p-9 rounded-3xl bg-gradient-to-br from-slate-900 via-sky-950 to-indigo-950 text-white shadow-2xl flex flex-col justify-between">
+        <div class="absolute inset-0 hero-dots opacity-40 pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-sky-500/25 blur-3xl pointer-events-none"></div>
+        <div class="absolute -top-20 -left-20 w-64 h-64 rounded-full bg-indigo-500/25 blur-3xl pointer-events-none"></div>
+
+        <div class="relative">
+          <div class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-white/10 text-sky-200 border border-white/15 mb-5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Single Sign-On Portal
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-extrabold leading-[1.12] tracking-tight mb-4">
+            One login.<br /><span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-emerald-300">All 5 apps synced.</span>
+          </h2>
+          <p class="text-sm text-slate-300 leading-relaxed mb-7 max-w-md">
+            Sign in once with Email (or Roll No), Password, and 6-digit Email OTP. Assignments, XP, weak-topic links, saved textbooks, and your monthly <b class="text-white">₹500 rewards wallet</b> stay up to date automatically.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
+              <div class="font-bold text-sky-200">⚡ MathPulse I</div>
+              <div class="text-slate-300/90 mt-0.5 text-[11px]">HW/CW scores, pacing &amp; weak topics</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
+              <div class="font-bold text-indigo-200">🥧 MathiPie's AI</div>
+              <div class="text-slate-300/90 mt-0.5 text-[11px]">Adaptive quizzes &amp; live analytics</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
+              <div class="font-bold text-cyan-200">📁 ClassDrop</div>
+              <div class="text-slate-300/90 mt-0.5 text-[11px]">PDF studio &amp; ₹500 rewards vault</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur-sm">
+              <div class="font-bold text-emerald-200">📚 OpenMath + 🌐 CoBrowser</div>
+              <div class="text-slate-300/90 mt-0.5 text-[11px]">Cloud books &amp; live shared rooms</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative mt-7 pt-5 border-t border-white/10 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-300">
+          <span>🔒 OTP + Master Approval</span>
+          <span>💰 ₹500/mo Rewards Cap</span>
+          <span>☁️ 24/7 Cloud Sync</span>
         </div>
       </div>
 
-      <div class="lg:col-span-6 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-lg">
-        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 mb-5 text-xs font-bold">
-          <button onclick="setAuthTab('login')" id="tabLogin" class="py-2 rounded-lg tab-active">Sign In</button>
-          <button onclick="setAuthTab('register')" id="tabRegister" class="py-2 rounded-lg text-slate-600">Register</button>
-          <button onclick="setAuthTab('reset')" id="tabReset" class="py-2 rounded-lg text-slate-600">Reset Pass</button>
+      <!-- Auth Card -->
+      <div class="lg:col-span-6 p-6 sm:p-8 rounded-3xl card flex flex-col justify-center">
+        <div class="mb-5">
+          <h3 class="text-xl font-extrabold tracking-tight" id="authCardHeading">Welcome back</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="authCardSub">Sign in to unlock your dashboard and all 5 learning apps.</p>
         </div>
 
-        <div id="authMsg" class="hidden mb-4 p-3 rounded-xl text-xs font-semibold"></div>
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 mb-5 text-xs font-bold">
+          <button onclick="setAuthTab('login')" id="tabLogin" class="py-2.5 rounded-xl tab-active transition">Sign In</button>
+          <button onclick="setAuthTab('register')" id="tabRegister" class="py-2.5 rounded-xl text-slate-600 dark:text-slate-300 transition">Register</button>
+          <button onclick="setAuthTab('reset')" id="tabReset" class="py-2.5 rounded-xl text-slate-600 dark:text-slate-300 transition">Reset Pass</button>
+        </div>
+
+        <div id="authMsg" class="hidden mb-4 p-3.5 rounded-2xl text-xs font-semibold"></div>
 
         <!-- Login Form -->
-        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3.5">
+        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Email or Roll No</label>
-            <input id="loginIdentifier" required placeholder="student@example.com or CVMS-01" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Email or Roll No</label>
+            <input id="loginIdentifier" required placeholder="student@example.com or G8-01" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
-            <input id="loginPassword" type="password" placeholder="Enter your password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Password <span class="font-normal text-slate-400">(optional if using OTP)</span></label>
+            <input id="loginPassword" type="password" placeholder="Enter your password" class="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition" />
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm transition">
+          <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-bold text-sm shadow-lg shadow-sky-600/20 transition">
             Sign In with Password
           </button>
-          <div class="flex items-center gap-2 my-1">
-            <div class="flex-1 h-px bg-slate-200"></div>
-            <span class="text-[11px] font-bold text-slate-400">OR</span>
-            <div class="flex-1 h-px bg-slate-200"></div>
+          <div class="flex items-center gap-3">
+            <div class="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
+            <span class="text-[10px] font-extrabold tracking-widest text-slate-400">OR</span>
+            <div class="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
           </div>
-          <button type="button" onclick="sendLoginOtp()" class="w-full py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-sm transition">
-            Send 6-Digit Email OTP
+          <button type="button" onclick="sendLoginOtp()" class="w-full py-3 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/80 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 font-bold text-sm transition">
+            ✉ Send 6-Digit Email OTP
           </button>
         </form>
 
-        <!-- Master OTP Approval Section (pops up when creating a new account; approver email stays hidden) -->
-        <form id="masterOtpForm" onsubmit="handleVerifyMasterOtp(event)" class="hidden space-y-3.5">
-          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
-            <div class="font-extrabold mb-0.5">🔒 Master OTP Required</div>
-            <p>Creating a new account requires administrator approval. Enter the 6-digit <b>Master OTP</b> to continue creating <b id="masterOtpApplicantLabel"></b>.</p>
+        <!-- Master OTP Approval Section (hidden approver email) -->
+        <form id="masterOtpForm" onsubmit="handleVerifyMasterOtp(event)" class="hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/70 text-xs text-amber-950 dark:text-amber-100">
+            <div class="font-extrabold text-sm mb-1">🔒 Master OTP Required</div>
+            <p class="leading-relaxed">Creating a new account requires administrator approval. Enter the 6-digit <b>Master OTP</b> to continue creating <b id="masterOtpApplicantLabel"></b>.</p>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">6-Digit Master OTP</label>
-            <input id="masterOtpCodeInput" inputmode="numeric" maxlength="6" pattern="\d{6}" required placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-center text-xl tracking-[0.4em] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">6-Digit Master OTP</label>
+            <input id="masterOtpCodeInput" inputmode="numeric" maxlength="6" pattern="\d{6}" required placeholder="••••••" class="w-full px-4 py-3 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-center text-2xl tracking-[0.45em] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">
+          <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold text-sm shadow-lg shadow-amber-500/20 transition">
             Approve &amp; Create Account
           </button>
           <div class="flex gap-2">
-            <button type="button" onclick="handleResendMasterOtp()" class="flex-1 py-2 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold">
+            <button type="button" onclick="handleResendMasterOtp()" class="flex-1 py-2.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-900 dark:text-amber-200 text-xs font-bold transition">
               Resend Master OTP
             </button>
-            <button type="button" onclick="cancelOtpStep()" class="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100">
+            <button type="button" onclick="cancelOtpStep()" class="flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
               ← Back
             </button>
           </div>
         </form>
 
-        <!-- OTP Verification Box (shared after Master OTP approval or OTP Sign-In) -->
-        <form id="otpForm" onsubmit="handleVerifyOtp(event)" class="hidden space-y-3.5">
-          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
-            Enter the 6-digit code sent to <b id="otpEmailLabel"></b>
+        <!-- OTP Verification Box -->
+        <form id="otpForm" onsubmit="handleVerifyOtp(event)" class="hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-xs text-sky-900 dark:text-sky-100">
+            Enter the 6-digit verification code sent to <b id="otpEmailLabel"></b>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">6-Digit Verification Code (OTP)</label>
-            <input id="otpCodeInput" inputmode="numeric" maxlength="6" pattern="\d{6}" required placeholder="123456" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-center text-xl tracking-[0.4em] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">6-Digit Verification Code</label>
+            <input id="otpCodeInput" inputmode="numeric" maxlength="6" pattern="\d{6}" required placeholder="123456" class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-2xl tracking-[0.45em] font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
+          <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition">
             Verify OTP &amp; Enter Dashboard
           </button>
-          <button type="button" onclick="cancelOtpStep()" class="w-full py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100">
+          <button type="button" onclick="cancelOtpStep()" class="w-full py-2.5 rounded-xl text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
             ← Back to Sign In
           </button>
         </form>
 
         <!-- Register Form -->
-        <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3">
+        <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-3.5">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Full Name</label>
-            <input id="regName" required placeholder="Your full name" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+            <input id="regName" required placeholder="Your full name" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Email</label>
-              <input id="regEmail" type="email" required placeholder="you@gmail.com" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email</label>
+              <input id="regEmail" type="email" required placeholder="you@gmail.com" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Roll No (Optional)</label>
-              <input id="regRollNo" placeholder="e.g. G8-12" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm uppercase focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Roll No (Optional)</label>
+              <input id="regRollNo" placeholder="e.g. G8-12" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm uppercase focus:ring-2 focus:ring-sky-500 focus:outline-none" />
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Grade</label>
-              <select id="regGrade" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Grade</label>
+              <select id="regGrade" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm">
                 <option value="6">Grade 6</option>
                 <option value="7">Grade 7</option>
                 <option value="8" selected>Grade 8</option>
@@ -177,33 +307,33 @@
               </select>
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Password (min 6)</label>
-              <input id="regPassword" type="password" minlength="6" required placeholder="••••••••" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Password (min 6)</label>
+              <input id="regPassword" type="password" minlength="6" required placeholder="••••••••" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
             </div>
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm mt-1">
-            Create Account &amp; Send OTP
+          <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-bold text-sm shadow-lg shadow-sky-600/20 mt-1 transition">
+            Create Account &amp; Request Approval
           </button>
         </form>
 
         <!-- Reset Password Form -->
-        <form id="resetForm" onsubmit="handleResetPassword(event)" class="hidden space-y-3">
+        <form id="resetForm" onsubmit="handleResetPassword(event)" class="hidden space-y-3.5">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Account Email</label>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Account Email</label>
             <div class="flex gap-2">
-              <input id="resetEmail" type="email" required placeholder="you@gmail.com" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
-              <button type="button" onclick="sendResetOtp()" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold whitespace-nowrap">Send OTP</button>
+              <input id="resetEmail" type="email" required placeholder="you@gmail.com" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm" />
+              <button type="button" onclick="sendResetOtp()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-sky-600 hover:opacity-90 text-white text-xs font-bold whitespace-nowrap">Send OTP</button>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">6-Digit OTP</label>
-            <input id="resetOtp" maxlength="6" pattern="\d{6}" required placeholder="123456" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono" />
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">6-Digit OTP</label>
+            <input id="resetOtp" maxlength="6" pattern="\d{6}" required placeholder="123456" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm font-mono tracking-[0.2em]" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">New Password</label>
-            <input id="resetNewPassword" type="password" minlength="6" required placeholder="New password (min 6)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">New Password</label>
+            <input id="resetNewPassword" type="password" minlength="6" required placeholder="New password (min 6)" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-sm" />
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">
+          <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-sm shadow-lg shadow-indigo-600/20 transition">
             Reset Password
           </button>
         </form>
@@ -213,121 +343,185 @@
     <!-- ================================================================ -->
     <!-- STUDENT DASHBOARD VIEW                                           -->
     <!-- ================================================================ -->
-    <section id="studentView" class="hidden space-y-6">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h2 class="text-2xl font-black tracking-tight" id="studentGreeting">Welcome back!</h2>
-          <p class="text-xs text-slate-500 mt-0.5" id="studentMeta"></p>
+    <section id="studentView" class="hidden space-y-6 animate-fade-up">
+      <!-- Vibrant Welcome Hero with Monthly Reward Ring -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-900 to-sky-800 text-white p-6 sm:p-8 shadow-xl">
+        <div class="absolute inset-0 hero-dots opacity-35 pointer-events-none"></div>
+        <div class="absolute -right-12 -top-16 w-64 h-64 rounded-full bg-emerald-400/20 blur-3xl pointer-events-none"></div>
+        <div class="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <div class="inline-flex items-center gap-2 text-[11px] font-bold px-3 py-1 rounded-full bg-white/10 border border-white/15 text-sky-100 mb-3">
+              ✨ Learning Hub • Live Progress
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight" id="studentGreeting">Welcome back!</h2>
+            <p class="text-xs sm:text-sm text-sky-100/80 mt-1" id="studentMeta"></p>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <button onclick="loadStudentDashboard()" class="text-xs font-bold px-4 py-2 rounded-xl bg-white text-slate-900 hover:bg-sky-50 shadow-sm transition">
+                ↻ Refresh Progress
+              </button>
+              <button onclick="openRedeemModal()" class="text-xs font-bold px-4 py-2 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white transition">
+                💰 Redeem Rewards
+              </button>
+            </div>
+          </div>
+
+          <!-- Circular Reward Cap Ring -->
+          <div class="flex items-center gap-4 bg-white/10 border border-white/15 backdrop-blur-md rounded-2xl p-4 self-start md:self-auto">
+            <div class="relative w-20 h-20 shrink-0">
+              <svg viewBox="0 0 80 80" class="w-20 h-20 -rotate-90">
+                <circle cx="40" cy="40" r="33" fill="none" stroke-width="7" class="ring-track"></circle>
+                <circle id="heroRingProgress" cx="40" cy="40" r="33" fill="none" stroke="#34d399" stroke-width="7" stroke-linecap="round" stroke-dasharray="207.35" stroke-dashoffset="207.35" class="ring-progress"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="heroRingPct" class="text-sm font-extrabold tabular">0%</span>
+                <span class="text-[9px] text-emerald-200 font-semibold uppercase">Cap</span>
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-sky-200">Available Wallet</div>
+              <div class="text-2xl font-extrabold tabular leading-tight" id="kpiWallet">₹0</div>
+              <div class="text-[11px] text-emerald-200 mt-0.5 tabular" id="kpiWalletSub">Earned ₹0 / ₹500</div>
+            </div>
+          </div>
         </div>
-        <button onclick="loadStudentDashboard()" class="self-start sm:self-auto text-xs font-bold px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50">
-          ↻ Refresh Now
-        </button>
       </div>
 
       <!-- KPI Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Monthly Rewards</div>
-          <div class="text-2xl font-black mt-1" id="kpiWallet">₹0</div>
-          <div class="text-[11px] text-emerald-100 mt-1" id="kpiWalletSub">Earned ₹0 / ₹500 cap</div>
-          <div class="mt-2 h-1.5 rounded-full bg-white/25 overflow-hidden"><div id="kpiWalletBar" class="h-full bg-white transition-all" style="width:0%"></div></div>
+        <div class="p-5 rounded-2xl card hover-lift">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Learning XP</span>
+            <span class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-base">🏆</span>
+          </div>
+          <div class="text-2xl font-extrabold text-indigo-700 dark:text-indigo-300 tabular" id="kpiXp">0 XP</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Across all 5 apps</div>
         </div>
-        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Learning XP</div>
-          <div class="text-2xl font-black text-indigo-700 mt-1" id="kpiXp">0 XP</div>
-          <div class="text-[11px] text-slate-500 mt-1">Across all 5 apps</div>
+        <div class="p-5 rounded-2xl card hover-lift">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Avg Accuracy</span>
+            <span class="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-300 flex items-center justify-center text-base">🎯</span>
+          </div>
+          <div class="text-2xl font-extrabold text-sky-700 dark:text-sky-300 tabular" id="kpiAvg">0%</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1" id="kpiSubCount">0 activities synced</div>
         </div>
-        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Average Score</div>
-          <div class="text-2xl font-black text-sky-700 mt-1" id="kpiAvg">0%</div>
-          <div class="text-[11px] text-slate-500 mt-1" id="kpiSubCount">0 activities synced</div>
+        <div class="p-5 rounded-2xl card hover-lift">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Assignments</span>
+            <span class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 flex items-center justify-center text-base">✅</span>
+          </div>
+          <div class="text-2xl font-extrabold tabular" id="kpiDone">0 / 0</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1" id="kpiTime">0 min total time</div>
         </div>
-        <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Assignments Done</div>
-          <div class="text-2xl font-black text-slate-900 mt-1" id="kpiDone">0 / 0</div>
-          <div class="text-[11px] text-slate-500 mt-1" id="kpiTime">0 min total time</div>
+        <div class="p-5 rounded-2xl card hover-lift">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Monthly Cap</span>
+            <span class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-300 flex items-center justify-center text-base">💳</span>
+          </div>
+          <div class="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular" id="kpiCapText">₹0 / ₹500</div>
+          <div class="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div id="kpiWalletBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500" style="width:0%"></div></div>
         </div>
       </div>
 
       <!-- Connected Apps Launcher -->
       <div>
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-extrabold text-base">Your Connected Web Apps</h3>
-          <span class="text-xs text-slate-500">Logged in automatically via SSO</span>
+        <div class="flex items-end justify-between mb-3.5">
+          <div>
+            <h3 class="font-extrabold text-lg tracking-tight">Your Connected Apps</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Click any app to launch — already signed in via SSO</p>
+          </div>
         </div>
-        <div id="appsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"></div>
+        <div id="appsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
       </div>
 
-      <!-- Assignments + Weak Topic Bridge + Rewards Wallet -->
+      <!-- Main Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-7 space-y-5">
           <!-- Assignments -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-            <h3 class="font-extrabold text-base mb-3">Assignments (Auto-Updating)</h3>
+          <div class="p-5 sm:p-6 rounded-3xl card">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-extrabold text-base">📋 Assignments</h3>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300">Auto-updating</span>
+            </div>
             <div id="studentAssignmentsList" class="space-y-2.5 text-sm"></div>
           </div>
 
-          <!-- Cross-App Weak Topics Bridge -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="font-extrabold text-base">Cross-App Focus Areas</h3>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">MathPulse → MathiPie / OpenMath</span>
+          <!-- App Mastery Visual Bar Chart -->
+          <div class="p-5 sm:p-6 rounded-3xl card">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-extrabold text-base">📊 Performance by App</h3>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">Average accuracy</span>
             </div>
-            <div id="weakTopicsBox" class="text-xs text-slate-600">Complete a MathPulse I session to see personalized cross-app practice links here.</div>
+            <div id="studentAppChart" class="space-y-3 text-xs"></div>
+          </div>
+
+          <!-- Cross-App Weak Topics Bridge -->
+          <div class="p-5 sm:p-6 rounded-3xl card">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="font-extrabold text-base">🧭 Cross-App Focus Areas</h3>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300">MathPulse → MathiPie / OpenMath</span>
+            </div>
+            <div id="weakTopicsBox" class="text-xs text-slate-600 dark:text-slate-400">Complete a MathPulse I session to unlock personalized practice links across your other apps.</div>
           </div>
 
           <!-- Recent Synced Activity -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm overflow-x-auto">
-            <h3 class="font-extrabold text-base mb-3">Live Activity &amp; Score Report</h3>
+          <div class="p-5 sm:p-6 rounded-3xl card overflow-x-auto">
+            <h3 class="font-extrabold text-base mb-3">🕒 Live Activity &amp; Score Report</h3>
             <table class="w-full text-xs text-left">
-              <thead class="text-[11px] uppercase text-slate-500 border-b border-slate-200">
+              <thead class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th class="py-2 pr-3">App</th>
-                  <th class="py-2 pr-3">Activity</th>
-                  <th class="py-2 pr-3">Score</th>
-                  <th class="py-2">Time</th>
+                  <th class="py-2.5 pr-3">App</th>
+                  <th class="py-2.5 pr-3">Activity</th>
+                  <th class="py-2.5 pr-3">Score</th>
+                  <th class="py-2.5">Time</th>
                 </tr>
               </thead>
-              <tbody id="recentSubsBody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="recentSubsBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
             </table>
           </div>
         </div>
 
         <div class="lg:col-span-5 space-y-5">
-          <!-- Rewards Wallet -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <div>
-                <h3 class="font-extrabold text-base">₹500/Month Rewards Wallet</h3>
-                <p class="text-[11px] text-slate-500" id="walletMonthTitle"></p>
+          <!-- Premium Digital Rewards Wallet Card -->
+          <div class="rounded-3xl card overflow-hidden">
+            <div class="reward-card p-6 text-white">
+              <div class="relative flex items-start justify-between gap-3">
+                <div>
+                  <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-200">Student Rewards Card</div>
+                  <div class="text-3xl font-extrabold mt-1 tabular" id="walletAvailable">₹0</div>
+                  <div class="text-xs text-emerald-100/90 mt-0.5" id="walletMonthTitle"></div>
+                </div>
+                <button onclick="openRedeemModal()" class="shrink-0 text-xs font-extrabold px-4 py-2 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 shadow-sm transition">
+                  Redeem
+                </button>
               </div>
-              <button onclick="openRedeemModal()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">Redeem</button>
+              <div class="relative grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/15">
+                <div>
+                  <div class="text-[10px] uppercase font-bold text-emerald-200">Earned This Month</div>
+                  <div class="text-lg font-extrabold tabular" id="walletEarned">₹0</div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase font-bold text-emerald-200">Redeemed</div>
+                  <div class="text-lg font-extrabold tabular" id="walletRedeemed">₹0</div>
+                </div>
+              </div>
             </div>
-            <div class="grid grid-cols-3 gap-2 text-center mb-4">
-              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                <div class="text-[10px] font-bold text-emerald-700 uppercase">Earned</div>
-                <div class="text-base font-black text-emerald-900" id="walletEarned">₹0</div>
+            <div class="p-5">
+              <div class="flex flex-wrap gap-1.5 mb-3.5 text-[10px] font-bold">
+                <span class="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300">🥇 95%+ = ₹50</span>
+                <span class="px-2 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">🥈 90%+ = ₹35</span>
+                <span class="px-2 py-1 rounded-lg bg-orange-500/15 text-orange-800 dark:text-orange-300">🥉 80%+ = ₹20</span>
               </div>
-              <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-                <div class="text-[10px] font-bold text-amber-700 uppercase">Redeemed</div>
-                <div class="text-base font-black text-amber-900" id="walletRedeemed">₹0</div>
-              </div>
-              <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
-                <div class="text-[10px] font-bold text-sky-700 uppercase">Available</div>
-                <div class="text-base font-black text-sky-900" id="walletAvailable">₹0</div>
-              </div>
+              <div id="walletLedger" class="space-y-1.5 max-h-64 overflow-y-auto text-xs pr-1"></div>
             </div>
-            <div class="text-[11px] font-bold text-slate-500 mb-2">Reward Tiers: 95%+ = ₹50 • 90%+ = ₹35 • 80%+ = ₹20 (max ₹500/mo)</div>
-            <div id="walletLedger" class="space-y-1.5 max-h-60 overflow-y-auto text-xs"></div>
           </div>
 
           <!-- Saved Books synced from OpenMath Lib -->
-          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div class="p-5 sm:p-6 rounded-3xl card">
             <div class="flex items-center justify-between mb-3">
-              <h3 class="font-extrabold text-base">Saved Textbooks</h3>
-              <a href="https://cvms12.github.io/open-math-lib/" target="_blank" rel="noopener" class="text-xs font-bold text-emerald-700 hover:underline">Open Library →</a>
+              <h3 class="font-extrabold text-base">📚 Saved Textbooks</h3>
+              <a href="https://cvms12.github.io/open-math-lib/" target="_blank" rel="noopener" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Open Library →</a>
             </div>
-            <div id="savedBooksBox" class="space-y-2 text-xs text-slate-600">No books saved yet. Save books in OpenMath Library to sync them here.</div>
+            <div id="savedBooksBox" class="space-y-2 text-xs text-slate-600 dark:text-slate-400">No books saved yet. Save books in OpenMath Library to sync them here.</div>
           </div>
         </div>
       </div>
@@ -336,107 +530,126 @@
     <!-- ================================================================ -->
     <!-- TEACHER / ADMIN CONSOLE                                          -->
     <!-- ================================================================ -->
-    <section id="teacherView" class="hidden space-y-6">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 class="text-2xl font-black tracking-tight">Teacher &amp; Admin Console</h2>
-          <p class="text-xs text-slate-500">Live reports, assignments, CSV export &amp; ₹500/mo reward approvals</p>
-        </div>
-        <div class="flex gap-2">
-          <button onclick="loadTeacherOverview()" class="text-xs font-bold px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50">↻ Refresh</button>
-          <button onclick="exportTeacherCsv()" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">⬇ Export CSV Report</button>
+    <section id="teacherView" class="hidden space-y-6 animate-fade-up">
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-900 text-white p-6 sm:p-8 shadow-xl">
+        <div class="absolute inset-0 hero-dots opacity-35 pointer-events-none"></div>
+        <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 text-[11px] font-bold px-3 py-1 rounded-full bg-white/10 border border-white/15 text-indigo-200 mb-3">
+              🛡️ Admin &amp; Teacher Console
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Class Overview &amp; Controls</h2>
+            <p class="text-xs sm:text-sm text-indigo-100/80 mt-1">Publish assignments, approve ₹500/mo rewards &amp; export live CSV reports.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="loadTeacherOverview()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white transition">↻ Refresh</button>
+            <button onclick="exportTeacherCsv()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-900/30 transition">⬇ Export CSV Report</button>
+          </div>
         </div>
       </div>
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="teacherKpis"></div>
 
+      <!-- App Adoption Chart -->
+      <div class="p-5 sm:p-6 rounded-3xl card">
+        <h3 class="font-extrabold text-base mb-4">📈 App Usage &amp; Class Accuracy</h3>
+        <div id="teacherAppSummary" class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs"></div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Create Assignment -->
-        <div class="lg:col-span-5 p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <h3 class="font-extrabold text-base mb-3">Create Assignment</h3>
-          <form onsubmit="handleCreateAssignment(event)" class="space-y-3 text-xs">
+        <div class="lg:col-span-5 p-5 sm:p-6 rounded-3xl card">
+          <h3 class="font-extrabold text-base mb-4">➕ Publish New Assignment</h3>
+          <form onsubmit="handleCreateAssignment(event)" class="space-y-3.5 text-xs">
             <div>
-              <label class="block font-bold mb-1">Target App</label>
-              <select id="taApp" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"></select>
+              <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Target App</label>
+              <select id="taApp" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70"></select>
             </div>
             <div>
-              <label class="block font-bold mb-1">Assignment Title</label>
-              <input id="taTitle" required placeholder="e.g. Grade 8 Fractions Mastery" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+              <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Assignment Title</label>
+              <input id="taTitle" required placeholder="e.g. Grade 8 Fractions Mastery" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70" />
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="block font-bold mb-1">Topic</label>
-                <input id="taTopic" placeholder="Fractions" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Topic</label>
+                <input id="taTopic" placeholder="Fractions" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70" />
               </div>
               <div>
-                <label class="block font-bold mb-1">Grade (blank = all)</label>
-                <input id="taGrade" placeholder="8" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block font-bold mb-1">Due Date</label>
-                <input id="taDue" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
-              </div>
-              <div>
-                <label class="block font-bold mb-1">Max Score</label>
-                <input id="taMax" type="number" value="100" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Grade (blank = all)</label>
+                <input id="taGrade" placeholder="8" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70" />
               </div>
             </div>
-            <label class="flex items-center gap-2 font-semibold text-slate-700">
-              <input id="taReward" type="checkbox" checked class="rounded" /> Eligible for ₹ reward points (80%+)
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Due Date</label>
+                <input id="taDue" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Max Score</label>
+                <input id="taMax" type="number" value="100" min="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 pt-1">
+              <input id="taReward" type="checkbox" checked class="rounded w-4 h-4 accent-indigo-600" /> Eligible for ₹ reward points (80%+)
             </label>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs">
+            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-xs shadow-lg shadow-indigo-600/20 transition">
               Publish to All Students
             </button>
           </form>
         </div>
 
         <!-- Pending Redemptions -->
-        <div class="lg:col-span-7 p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-          <h3 class="font-extrabold text-base mb-3">Reward Redemption Requests</h3>
-          <div id="teacherRedemptionsList" class="space-y-2 text-xs max-h-80 overflow-y-auto"></div>
+        <div class="lg:col-span-7 p-5 sm:p-6 rounded-3xl card">
+          <h3 class="font-extrabold text-base mb-4">🎁 Reward Redemption Requests</h3>
+          <div id="teacherRedemptionsList" class="space-y-2.5 text-xs max-h-96 overflow-y-auto pr-1"></div>
         </div>
       </div>
 
-      <!-- Student Progress Table -->
-      <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm overflow-x-auto">
-        <h3 class="font-extrabold text-base mb-3">Student Progress &amp; Rewards Ledger</h3>
+      <!-- Student Progress Table with Live Search -->
+      <div class="p-5 sm:p-6 rounded-3xl card overflow-x-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <h3 class="font-extrabold text-base">🎓 Student Progress &amp; Rewards Ledger</h3>
+          <input id="teacherStudentSearch" oninput="renderTeacherStudentsTable()" placeholder="Search name, email or Roll No…" class="w-full sm:w-64 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
         <table class="w-full text-xs text-left">
-          <thead class="text-[11px] uppercase text-slate-500 border-b border-slate-200">
+          <thead class="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
             <tr>
-              <th class="py-2 pr-3">Student</th>
-              <th class="py-2 pr-3">Roll No</th>
-              <th class="py-2 pr-3">Grade</th>
-              <th class="py-2 pr-3">Submissions</th>
-              <th class="py-2 pr-3">Avg %</th>
-              <th class="py-2 pr-3">XP</th>
-              <th class="py-2 pr-3">Earned (Mo)</th>
-              <th class="py-2">Redeemed</th>
+              <th class="py-2.5 pr-3">Student</th>
+              <th class="py-2.5 pr-3">Roll No</th>
+              <th class="py-2.5 pr-3">Grade</th>
+              <th class="py-2.5 pr-3">Submissions</th>
+              <th class="py-2.5 pr-3">Avg %</th>
+              <th class="py-2.5 pr-3">XP</th>
+              <th class="py-2.5 pr-3">Earned (Mo)</th>
+              <th class="py-2.5">Redeemed</th>
             </tr>
           </thead>
-          <tbody id="teacherStudentsBody" class="divide-y divide-slate-100"></tbody>
+          <tbody id="teacherStudentsBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
         </table>
       </div>
     </section>
   </main>
 
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-center text-[11px] text-slate-400 dark:text-slate-500">
+    CVMS12 Student Hub • Powered by Cloudflare Workers + D1 &amp; GitHub Pages • 24/7 Cloud Sync
+  </footer>
+
   <!-- Redeem Points Modal -->
-  <div id="redeemModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md p-6 rounded-2xl bg-white shadow-2xl space-y-4">
+  <div id="redeemModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-6 rounded-3xl card space-y-4 animate-fade-up">
       <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-base">Redeem Reward Points</h3>
-        <button onclick="closeRedeemModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+        <h3 class="font-extrabold text-lg">Redeem Reward Points</h3>
+        <button onclick="closeRedeemModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">✕</button>
       </div>
-      <p class="text-xs text-slate-600">Available balance this month: <b id="modalAvailLabel">₹0</b> (1 Pt = ₹1).</p>
-      <form onsubmit="handleRedeemSubmit(event)" class="space-y-3 text-xs">
+      <p class="text-xs text-slate-600 dark:text-slate-400">Available balance this month: <b class="text-emerald-600 dark:text-emerald-400" id="modalAvailLabel">₹0</b> (1 Pt = ₹1).</p>
+      <form onsubmit="handleRedeemSubmit(event)" class="space-y-3.5 text-xs">
         <div>
           <label class="block font-bold mb-1">Points / ₹ Amount</label>
-          <input id="redeemAmount" type="number" min="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          <input id="redeemAmount" type="number" min="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
         </div>
         <div>
           <label class="block font-bold mb-1">Category</label>
-          <select id="redeemCategory" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+          <select id="redeemCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
             <option>Stationery / Book Voucher</option>
             <option>Class Fee Credit</option>
             <option>Certificate / Badge</option>
@@ -445,25 +658,25 @@
         </div>
         <div>
           <label class="block font-bold mb-1">Notes (optional)</label>
-          <input id="redeemNotes" placeholder="Details for teacher" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          <input id="redeemNotes" placeholder="Details for teacher" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Submit Redemption Request</button>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold shadow-lg shadow-emerald-600/20">Submit Redemption Request</button>
       </form>
     </div>
   </div>
 
   <!-- API Settings Modal -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md p-6 rounded-2xl bg-white shadow-2xl space-y-4">
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-6 rounded-3xl card space-y-4 animate-fade-up">
       <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-base">Backend API Settings</h3>
-        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+        <h3 class="font-extrabold text-lg">Backend API Settings</h3>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">✕</button>
       </div>
-      <p class="text-xs text-slate-600">Saved in shared <code>localStorage</code> across all <code>cvms12.github.io</code> apps.</p>
-      <input id="apiUrlInput" placeholder="https://cvms12-student-hub-api.<you>.workers.dev" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+      <p class="text-xs text-slate-600 dark:text-slate-400">Saved in shared <code>localStorage</code> across all <code>cvms12.github.io</code> apps.</p>
+      <input id="apiUrlInput" placeholder="https://cvms12-student-hub-api.<you>.workers.dev" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono" />
       <div class="flex gap-2 justify-end">
-        <button onclick="closeSettingsModal()" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200">Cancel</button>
-        <button onclick="saveApiUrl()" class="text-xs font-bold px-4 py-2 rounded-xl bg-sky-600 text-white">Save &amp; Test</button>
+        <button onclick="closeSettingsModal()" class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700">Cancel</button>
+        <button onclick="saveApiUrl()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white">Save &amp; Test</button>
       </div>
     </div>
   </div>
@@ -472,18 +685,38 @@
     const hub = window.CVMS12Hub;
     let pendingOtp = { email: '', purpose: 'login' };
     let currentDashboard = null;
+    let currentTeacherStudents = [];
     let autoRefreshTimer = null;
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+    const APP_THEMES = {
+      'math-pulse-I': { grad: 'from-sky-500 to-cyan-500', soft: 'bg-sky-500/10 text-sky-700 dark:text-sky-300' },
+      'mathipie-s-AI': { grad: 'from-indigo-500 to-violet-500', soft: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' },
+      'mywork-submission': { grad: 'from-cyan-500 to-teal-500', soft: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300' },
+      'open-math-lib': { grad: 'from-emerald-500 to-green-500', soft: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+      'cobrowser': { grad: 'from-violet-500 to-fuchsia-500', soft: 'bg-violet-500/10 text-violet-700 dark:text-violet-300' }
+    };
+
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle('dark', dark);
+      document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+    }
+    function toggleTheme() {
+      const next = !document.documentElement.classList.contains('dark');
+      localStorage.setItem('cvms12_hub_theme', next ? 'dark' : 'light');
+      applyTheme(next);
+    }
+    applyTheme(localStorage.getItem('cvms12_hub_theme') === 'dark');
+
     function showAuthMsg(text, tone = 'error') {
       const el = document.getElementById('authMsg');
       const cls = tone === 'success'
-        ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+        ? 'bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
         : tone === 'info'
-        ? 'bg-sky-50 border border-sky-200 text-sky-900'
-        : 'bg-rose-50 border border-rose-200 text-rose-800';
-      el.className = `mb-4 p-3 rounded-xl text-xs font-semibold ${cls}`;
+        ? 'bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200'
+        : 'bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
+      el.className = `mb-4 p-3.5 rounded-2xl text-xs font-semibold ${cls}`;
       el.textContent = text;
     }
 
@@ -495,8 +728,15 @@
       document.getElementById('resetForm').classList.toggle('hidden', tab !== 'reset');
       ['Login', 'Register', 'Reset'].forEach((t) => {
         const b = document.getElementById(`tab${t}`);
-        b.className = t.toLowerCase() === tab ? 'py-2 rounded-lg tab-active' : 'py-2 rounded-lg text-slate-600';
+        b.className = t.toLowerCase() === tab ? 'py-2.5 rounded-xl tab-active transition' : 'py-2.5 rounded-xl text-slate-600 dark:text-slate-300 transition';
       });
+      const headings = {
+        login: ['Welcome back', 'Sign in to unlock your dashboard and all 5 learning apps.'],
+        register: ['Create your account', 'New accounts require a quick Master OTP approval.'],
+        reset: ['Reset your password', 'We will email a 6-digit verification code to reset it.']
+      };
+      document.getElementById('authCardHeading').textContent = headings[tab][0];
+      document.getElementById('authCardSub').textContent = headings[tab][1];
       document.getElementById('authMsg').classList.add('hidden');
     }
 
@@ -518,9 +758,7 @@
       if (extraMsg) showAuthMsg(extraMsg, 'info');
     }
 
-    function cancelOtpStep() {
-      setAuthTab('login');
-    }
+    function cancelOtpStep() { setAuthTab('login'); }
 
     async function handleLogin(e) {
       e.preventDefault();
@@ -616,6 +854,10 @@
     function switchView(view) {
       document.getElementById('studentView').classList.toggle('hidden', view !== 'student');
       document.getElementById('teacherView').classList.toggle('hidden', view !== 'teacher');
+      const sBtn = document.getElementById('navStudentBtn');
+      const tBtn = document.getElementById('navTeacherBtn');
+      sBtn.className = `${hub.isTeacher() ? '' : 'hidden '}text-xs font-bold px-3 py-1.5 rounded-lg transition ${view === 'student' ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}`;
+      tBtn.className = `${hub.isTeacher() ? '' : 'hidden '}text-xs font-bold px-3 py-1.5 rounded-lg transition ${view === 'teacher' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'}`;
       if (view === 'teacher') loadTeacherOverview();
       else loadStudentDashboard();
     }
@@ -625,10 +867,7 @@
       if (!raw) return null;
       try {
         const parsed = new URL(raw);
-        // Only allow redirecting back to apps on the exact same origin (prevents open redirects)
-        if (parsed.origin === location.origin && parsed.href !== location.href) {
-          return parsed.href;
-        }
+        if (parsed.origin === location.origin && parsed.href !== location.href) return parsed.href;
       } catch {}
       return null;
     }
@@ -663,7 +902,9 @@
       }
       const user = hub.getUser();
       document.getElementById('navRoleBadge').textContent = user.role;
+      document.getElementById('navAvatar').textContent = (user.fullName || user.email || 'S').charAt(0).toUpperCase();
       const isT = hub.isTeacher();
+      document.getElementById('viewSwitcherWrap').classList.toggle('hidden', !isT);
       document.getElementById('navStudentBtn').classList.toggle('hidden', !isT);
       document.getElementById('navTeacherBtn').classList.toggle('hidden', !isT);
     }
@@ -678,12 +919,18 @@
       currentDashboard = data;
       const { user, summary, wallet, apps, assignments, recentSubmissions, appStats, sharedState } = data;
 
-      document.getElementById('studentGreeting').textContent = `Welcome, ${user.fullName}!`;
+      document.getElementById('studentGreeting').textContent = `Welcome back, ${user.fullName}!`;
       document.getElementById('studentMeta').textContent = `${user.email}${user.rollNo ? ` • Roll No: ${user.rollNo}` : ''}${user.grade ? ` • Grade ${user.grade}` : ''}`;
 
+      const capPct = Math.min(100, Math.round((wallet.earnedThisMonth / Math.max(1, wallet.monthlyCap)) * 100));
       document.getElementById('kpiWallet').textContent = `₹${wallet.availablePoints}`;
-      document.getElementById('kpiWalletSub').textContent = `Earned ₹${wallet.earnedThisMonth} / ₹${wallet.monthlyCap} cap`;
-      document.getElementById('kpiWalletBar').style.width = `${Math.min(100, Math.round((wallet.earnedThisMonth / wallet.monthlyCap) * 100))}%`;
+      document.getElementById('kpiWalletSub').textContent = `Earned ₹${wallet.earnedThisMonth} / ₹${wallet.monthlyCap}`;
+      document.getElementById('kpiCapText').textContent = `₹${wallet.earnedThisMonth} / ₹${wallet.monthlyCap}`;
+      document.getElementById('kpiWalletBar').style.width = `${capPct}%`;
+      document.getElementById('heroRingPct').textContent = `${capPct}%`;
+      const circumference = 207.35;
+      document.getElementById('heroRingProgress').style.strokeDashoffset = String(circumference - (circumference * capPct) / 100);
+
       document.getElementById('kpiXp').textContent = `${summary.total_xp || 0} XP`;
       document.getElementById('kpiAvg').textContent = `${summary.avg_percentage || 0}%`;
       document.getElementById('kpiSubCount').textContent = `${summary.total_submissions || 0} activities synced`;
@@ -691,45 +938,69 @@
       document.getElementById('kpiDone').textContent = `${doneCount} / ${assignments.length}`;
       document.getElementById('kpiTime').textContent = `${Math.round((summary.total_time_sec || 0) / 60)} min total time`;
 
-      // Apps Launcher
+      // Connected Apps Launcher
       const statMap = Object.fromEntries((appStats || []).map((s) => [s.app_id, s]));
       document.getElementById('appsGrid').innerHTML = apps.map((ap) => {
         const st = statMap[ap.id];
+        const theme = APP_THEMES[ap.id] || { grad: 'from-sky-500 to-indigo-500', soft: 'bg-sky-500/10 text-sky-700' };
         return `
           <a href="${esc(ap.url)}" target="_blank" rel="noopener"
-             class="group p-4 rounded-2xl bg-white border border-slate-200 hover:border-sky-400 hover:shadow-md transition flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-2xl">${esc(ap.icon)}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${st ? `${st.avg_pct}% avg` : 'Launch'}</span>
+             class="group relative overflow-hidden rounded-2xl card hover-lift flex flex-col justify-between">
+            <div class="h-1.5 w-full bg-gradient-to-r ${theme.grad}"></div>
+            <div class="p-4 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="w-11 h-11 rounded-2xl bg-gradient-to-br ${theme.grad} text-white text-xl flex items-center justify-center shadow-md">${esc(ap.icon)}</span>
+                  <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full ${st ? theme.soft : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'} tabular">${st ? `${st.avg_pct}% avg` : 'READY'}</span>
+                </div>
+                <div class="font-extrabold text-sm group-hover:text-sky-600 dark:group-hover:text-sky-400 transition">${esc(ap.short_name)}</div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">${esc(ap.description)}</p>
               </div>
-              <div class="font-extrabold text-sm group-hover:text-sky-700">${esc(ap.short_name)}</div>
-              <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">${esc(ap.description)}</p>
+              <div class="flex items-center justify-between text-[11px] font-bold text-sky-600 dark:text-sky-400 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <span>${st ? `${st.attempts} synced` : 'Launch app'}</span>
+                <span class="group-hover:translate-x-1 transition-transform">→</span>
+              </div>
             </div>
-            <div class="text-[11px] font-bold text-sky-600 mt-3">${st ? `${st.attempts} sessions synced` : 'Open app →'}</div>
           </a>`;
+      }).join('');
+
+      // App Performance Chart
+      document.getElementById('studentAppChart').innerHTML = apps.map((ap) => {
+        const st = statMap[ap.id];
+        const pct = st ? Math.min(100, Math.round(st.avg_pct || 0)) : 0;
+        const theme = APP_THEMES[ap.id] || { grad: 'from-sky-500 to-indigo-500' };
+        return `
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-bold flex items-center gap-1.5"><span>${esc(ap.icon)}</span> ${esc(ap.short_name)}</span>
+              <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular">${st ? `${pct}% • ${st.attempts} runs` : 'No attempts yet'}</span>
+            </div>
+            <div class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r ${theme.grad} transition-all duration-700" style="width:${pct}%"></div>
+            </div>
+          </div>`;
       }).join('');
 
       // Assignments
       const aBox = document.getElementById('studentAssignmentsList');
       if (!assignments.length) {
-        aBox.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 text-slate-500 text-xs">No teacher assignments yet. Practice freely in any of the 5 apps above—scores and XP still sync automatically!</div>`;
+        aBox.innerHTML = `<div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-700 text-center text-slate-500 dark:text-slate-400 text-xs">No teacher assignments yet. Practice freely in any app above — your scores and XP sync automatically!</div>`;
       } else {
         aBox.innerHTML = assignments.map((a) => {
           const done = Boolean(a.latest_status);
           const sep = a.app_url.includes('?') ? '&' : '?';
           const launchUrl = `${a.app_url}${sep}assignmentId=${encodeURIComponent(a.id)}&fromHub=1${a.topic ? `&topic=${encodeURIComponent(a.topic)}` : ''}${a.launch_params ? `&${a.launch_params.replace(/^\?/, '')}` : ''}`;
           return `
-            <div class="p-3.5 rounded-xl border ${done ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'} flex items-center justify-between gap-3">
+            <div class="p-3.5 rounded-2xl border ${done ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70' : 'bg-slate-50/80 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800'} flex items-center justify-between gap-3">
               <div class="min-w-0">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span>${esc(a.app_icon)}</span>
                   <span class="font-bold text-sm truncate">${esc(a.title)}</span>
-                  ${done ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white">✓ ${Math.round(a.best_percentage || 0)}%</span>` : `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">PENDING</span>`}
+                  ${done ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white tabular">✓ ${Math.round(a.best_percentage || 0)}%</span>` : `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300">PENDING</span>`}
                 </div>
-                <div class="text-[11px] text-slate-500 mt-0.5">${esc(a.app_short_name)}${a.topic ? ` • ${esc(a.topic)}` : ''}${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${esc(a.app_short_name)}${a.topic ? ` • ${esc(a.topic)}` : ''}${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
               </div>
-              <a href="${esc(launchUrl)}" target="_blank" rel="noopener" class="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg ${done ? 'bg-white border border-emerald-300 text-emerald-800' : 'bg-sky-600 text-white hover:bg-sky-700'}">
+              <a href="${esc(launchUrl)}" target="_blank" rel="noopener" class="shrink-0 text-xs font-bold px-3.5 py-2 rounded-xl transition ${done ? 'bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300' : 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-sm hover:opacity-95'}">
                 ${done ? 'Retry' : 'Start →'}
               </a>
             </div>`;
@@ -741,11 +1012,11 @@
       const wBox = document.getElementById('weakTopicsBox');
       if (weak && Array.isArray(weak.topics) && weak.topics.length) {
         wBox.innerHTML = weak.topics.slice(0, 4).map((t) => `
-          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-            <div><b class="text-slate-900">${esc(t.topicName)}</b> <span class="text-amber-800">(${t.topicAcc}% acc)</span></div>
+          <div class="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+            <div><b class="text-slate-900 dark:text-white">${esc(t.topicName)}</b> <span class="text-amber-700 dark:text-amber-300 font-semibold tabular">(${t.topicAcc}% acc)</span></div>
             <div class="flex gap-2">
-              <a href="https://cvms12.github.io/mathipie-s-AI/?topic=${encodeURIComponent(t.topicName)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold">Practice in MathiPie</a>
-              <a href="https://cvms12.github.io/open-math-lib/?q=${encodeURIComponent(t.topicName)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Find Book</a>
+              <a href="https://cvms12.github.io/mathipie-s-AI/?topic=${encodeURIComponent(t.topicName)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">Practice in MathiPie</a>
+              <a href="https://cvms12.github.io/open-math-lib/?q=${encodeURIComponent(t.topicName)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">Find Book</a>
             </div>
           </div>`).join('');
       }
@@ -753,14 +1024,14 @@
       // Recent Submissions
       const subBody = document.getElementById('recentSubsBody');
       if (!recentSubmissions.length) {
-        subBody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-slate-400">No activities synced yet. Open any app and complete an exercise!</td></tr>`;
+        subBody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">No activities synced yet. Launch any app and finish an exercise!</td></tr>`;
       } else {
         subBody.innerHTML = recentSubmissions.map((s) => `
-          <tr>
-            <td class="py-2 pr-3 font-semibold whitespace-nowrap">${esc(s.app_icon)} ${esc(s.app_short_name)}</td>
-            <td class="py-2 pr-3">${esc(s.title)}<div class="text-[10px] text-slate-400">${esc(new Date(s.submitted_at).toLocaleString())}</div></td>
-            <td class="py-2 pr-3 font-bold ${s.percentage >= 80 ? 'text-emerald-700' : 'text-slate-700'}">${Math.round(s.percentage)}% (${s.score}/${s.max_score})</td>
-            <td class="py-2 text-slate-500">${Math.max(1, Math.round((s.time_spent_sec || 0) / 60))}m</td>
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+            <td class="py-3 pr-3 font-bold whitespace-nowrap">${esc(s.app_icon)} ${esc(s.app_short_name)}</td>
+            <td class="py-3 pr-3 font-medium">${esc(s.title)}<div class="text-[10px] text-slate-400 mt-0.5">${esc(new Date(s.submitted_at).toLocaleString())}</div></td>
+            <td class="py-3 pr-3 tabular"><span class="px-2 py-0.5 rounded-lg font-extrabold ${s.percentage >= 80 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${Math.round(s.percentage)}%</span> <span class="text-slate-400 ml-1">${s.score}/${s.max_score}</span></td>
+            <td class="py-3 text-slate-500 dark:text-slate-400 tabular">${Math.max(1, Math.round((s.time_spent_sec || 0) / 60))}m</td>
           </tr>`).join('');
       }
 
@@ -770,17 +1041,37 @@
       document.getElementById('walletRedeemed').textContent = `₹${wallet.redeemedThisMonth}`;
       document.getElementById('walletAvailable').textContent = `₹${wallet.availablePoints}`;
       const ledgerItems = [
-        ...(wallet.entries || []).map((e) => `<div class="p-2 rounded-lg bg-emerald-50/70 border border-emerald-100 flex justify-between gap-2"><span class="truncate">${esc(e.reason)}</span><b class="shrink-0 text-emerald-700">${e.points > 0 ? `+₹${e.points}` : `+${e.xp} XP`}</b></div>`),
-        ...(wallet.redemptions || []).map((r) => `<div class="p-2 rounded-lg bg-amber-50/70 border border-amber-100 flex justify-between gap-2"><span class="truncate">Redeem: ${esc(r.category)} (${esc(r.status)})</span><b class="shrink-0 text-amber-800">-₹${r.points_rupees}</b></div>`)
+        ...(wallet.entries || []).map((e) => `<div class="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/60 flex justify-between gap-2"><span class="truncate font-medium">${esc(e.reason)}</span><b class="shrink-0 text-emerald-700 dark:text-emerald-300 tabular">${e.points > 0 ? `+₹${e.points}` : `+${e.xp} XP`}</b></div>`),
+        ...(wallet.redemptions || []).map((r) => `<div class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/60 flex justify-between gap-2"><span class="truncate font-medium">Redeem: ${esc(r.category)} <span class="opacity-70">(${esc(r.status)})</span></span><b class="shrink-0 text-amber-800 dark:text-amber-300 tabular">-₹${r.points_rupees}</b></div>`)
       ];
-      document.getElementById('walletLedger').innerHTML = ledgerItems.length ? ledgerItems.join('') : `<div class="text-slate-400 py-2">Score 80%+ in any quiz or assignment to start earning ₹ rewards.</div>`;
+      document.getElementById('walletLedger').innerHTML = ledgerItems.length ? ledgerItems.join('') : `<div class="text-slate-400 py-4 text-center">Score 80%+ in any quiz or assignment to start earning ₹ rewards.</div>`;
 
       // Saved OpenMath Books
       const booksMap = sharedState?.openmath?.saved_books || {};
       const books = Object.values(booksMap);
       document.getElementById('savedBooksBox').innerHTML = books.length
-        ? books.slice(0, 6).map((b) => `<div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100 flex justify-between items-center gap-2"><span class="font-semibold truncate">${esc(b.title || b.name || 'Saved Book')}</span>${b.url || b.readUrl ? `<a href="${esc(b.url || b.readUrl)}" target="_blank" class="text-emerald-700 font-bold shrink-0">Read →</a>` : ''}</div>`).join('')
-        : `No books saved yet. Save books in OpenMath Library to sync them here.`;
+        ? books.slice(0, 6).map((b) => `<div class="p-3 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/60 flex justify-between items-center gap-2"><span class="font-semibold truncate">📘 ${esc(b.title || b.name || 'Saved Book')}</span>${b.url || b.readUrl ? `<a href="${esc(b.url || b.readUrl)}" target="_blank" class="text-emerald-700 dark:text-emerald-300 font-bold shrink-0">Read →</a>` : ''}</div>`).join('')
+        : `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-200 dark:border-slate-700 text-center">No books saved yet. Save books in OpenMath Library to sync them here.</div>`;
+    }
+
+    function renderTeacherStudentsTable() {
+      const q = (document.getElementById('teacherStudentSearch')?.value || '').trim().toLowerCase();
+      const filtered = currentTeacherStudents.filter((st) =>
+        !q || [st.full_name, st.email, st.roll_no, st.grade].some((v) => String(v || '').toLowerCase().includes(q))
+      );
+      document.getElementById('teacherStudentsBody').innerHTML = filtered.length
+        ? filtered.map((st) => `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+              <td class="py-3 pr-3 font-bold">${esc(st.full_name)}<div class="text-[10px] font-normal text-slate-400">${esc(st.email)}</div></td>
+              <td class="py-3 pr-3 font-mono">${esc(st.roll_no || '—')}</td>
+              <td class="py-3 pr-3">${esc(st.grade || '—')}</td>
+              <td class="py-3 pr-3 tabular">${st.total_submissions}</td>
+              <td class="py-3 pr-3 font-bold text-sky-700 dark:text-sky-300 tabular">${st.avg_percentage}%</td>
+              <td class="py-3 pr-3 tabular">${st.total_xp}</td>
+              <td class="py-3 pr-3 font-bold text-emerald-700 dark:text-emerald-300 tabular">₹${st.earned_this_month}</td>
+              <td class="py-3 text-amber-700 dark:text-amber-300 tabular">₹${st.redeemed_this_month}</td>
+            </tr>`).join('')
+        : `<tr><td colspan="8" class="py-8 text-center text-slate-400">${q ? 'No students match your search.' : 'No students registered yet.'}</td></tr>`;
     }
 
     async function loadTeacherOverview(silent = false) {
@@ -789,44 +1080,48 @@
         if (!silent) hub.showToast(data.error || 'Could not load teacher console.', 'error');
         return;
       }
-      const totalSubs = data.students.reduce((s, r) => s + Number(r.total_submissions || 0), 0);
-      const totalRewards = data.students.reduce((s, r) => s + Number(r.earned_this_month || 0), 0);
-      const avgClass = data.students.length
-        ? Math.round(data.students.reduce((s, r) => s + Number(r.avg_percentage || 0), 0) / data.students.length)
+      currentTeacherStudents = data.students || [];
+      const totalSubs = currentTeacherStudents.reduce((s, r) => s + Number(r.total_submissions || 0), 0);
+      const totalRewards = currentTeacherStudents.reduce((s, r) => s + Number(r.earned_this_month || 0), 0);
+      const avgClass = currentTeacherStudents.length
+        ? Math.round(currentTeacherStudents.reduce((s, r) => s + Number(r.avg_percentage || 0), 0) / currentTeacherStudents.length)
         : 0;
 
       document.getElementById('teacherKpis').innerHTML = `
-        <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-500">Students</div><div class="text-2xl font-black mt-1">${data.students.length}</div></div>
-        <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-500">Total Submissions</div><div class="text-2xl font-black text-sky-700 mt-1">${totalSubs}</div></div>
-        <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-500">Class Avg Score</div><div class="text-2xl font-black text-indigo-700 mt-1">${avgClass}%</div></div>
-        <div class="p-4 rounded-2xl bg-white border border-slate-200"><div class="text-[11px] font-bold uppercase text-slate-500">Rewards This Month</div><div class="text-2xl font-black text-emerald-700 mt-1">₹${totalRewards}</div></div>`;
+        <div class="p-5 rounded-2xl card hover-lift"><div class="flex justify-between items-center mb-2"><span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Students</span><span class="text-lg">👥</span></div><div class="text-2xl font-extrabold tabular">${currentTeacherStudents.length}</div></div>
+        <div class="p-5 rounded-2xl card hover-lift"><div class="flex justify-between items-center mb-2"><span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Submissions</span><span class="text-lg">📥</span></div><div class="text-2xl font-extrabold text-sky-600 dark:text-sky-300 tabular">${totalSubs}</div></div>
+        <div class="p-5 rounded-2xl card hover-lift"><div class="flex justify-between items-center mb-2"><span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Class Avg</span><span class="text-lg">🎯</span></div><div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-300 tabular">${avgClass}%</div></div>
+        <div class="p-5 rounded-2xl card hover-lift"><div class="flex justify-between items-center mb-2"><span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Rewards Issued</span><span class="text-lg">💰</span></div><div class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-300 tabular">₹${totalRewards}</div></div>`;
+
+      document.getElementById('teacherAppSummary').innerHTML = (data.appSummary || []).map((a) => {
+        const theme = APP_THEMES[a.id] || { grad: 'from-sky-500 to-indigo-500' };
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold">${esc(a.icon)} ${esc(a.short_name)}</span>
+              <span class="text-[11px] font-extrabold text-sky-600 dark:text-sky-300 tabular">${a.avg_percentage}%</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mb-2">
+              <div class="h-full rounded-full bg-gradient-to-r ${theme.grad}" style="width:${Math.min(100, a.avg_percentage || 0)}%"></div>
+            </div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400 tabular">${a.total_submissions} submissions • ${a.active_students} students</div>
+          </div>`;
+      }).join('');
 
       document.getElementById('taApp').innerHTML = data.apps.map((a) => `<option value="${esc(a.id)}">${esc(a.icon)} ${esc(a.name)}</option>`).join('');
 
       document.getElementById('teacherRedemptionsList').innerHTML = data.redemptions.length
         ? data.redemptions.map((r) => `
-            <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div><b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b>₹${r.points_rupees}</b> • ${esc(r.category)} <span class="uppercase font-bold text-[10px] px-1.5 py-0.5 rounded bg-slate-200">${esc(r.status)}</span></div>
-              ${r.status === 'pending' ? `<div class="flex gap-1.5">
-                <button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button>
-                <button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button>
+            <div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div><b>${esc(r.student_name)}</b> <span class="text-slate-500">(${esc(r.roll_no || r.email)})</span> — <b class="text-emerald-700 dark:text-emerald-300 tabular">₹${r.points_rupees}</b> • ${esc(r.category)} <span class="uppercase font-extrabold text-[10px] px-2 py-0.5 rounded-full ${r.status === 'approved' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : r.status === 'rejected' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">${esc(r.status)}</span></div>
+              ${r.status === 'pending' ? `<div class="flex gap-1.5 shrink-0">
+                <button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">Approve</button>
+                <button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition">Reject</button>
               </div>` : ''}
             </div>`).join('')
-        : `<div class="text-slate-400 py-4 text-center">No redemption requests yet.</div>`;
+        : `<div class="p-8 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-700 text-slate-400 text-center">No redemption requests yet.</div>`;
 
-      document.getElementById('teacherStudentsBody').innerHTML = data.students.length
-        ? data.students.map((st) => `
-            <tr>
-              <td class="py-2 pr-3 font-bold">${esc(st.full_name)}<div class="text-[10px] font-normal text-slate-400">${esc(st.email)}</div></td>
-              <td class="py-2 pr-3">${esc(st.roll_no || '—')}</td>
-              <td class="py-2 pr-3">${esc(st.grade || '—')}</td>
-              <td class="py-2 pr-3">${st.total_submissions}</td>
-              <td class="py-2 pr-3 font-bold text-sky-700">${st.avg_percentage}%</td>
-              <td class="py-2 pr-3">${st.total_xp}</td>
-              <td class="py-2 pr-3 font-bold text-emerald-700">₹${st.earned_this_month}</td>
-              <td class="py-2 text-amber-700">₹${st.redeemed_this_month}</td>
-            </tr>`).join('')
-        : `<tr><td colspan="8" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`;
+      renderTeacherStudentsTable();
     }
 
     async function handleCreateAssignment(e) {
@@ -897,7 +1192,6 @@
       }
     }
 
-    // Listen for instant updates from other open app tabs
     hub.onEvent((ev) => {
       if (['submission_created', 'rewards_changed', 'state_updated'].includes(ev.type) && hub.isAuthenticated()) {
         if (!document.getElementById('studentView').classList.contains('hidden')) loadStudentDashboard(true);
@@ -905,7 +1199,6 @@
       }
     });
 
-    // Boot
     renderShell();
     if (hub.isAuthenticated()) enterApp();
   </script>
