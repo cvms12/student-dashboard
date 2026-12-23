@@ -427,7 +427,8 @@
       openMath: 'https://cvms12.github.io/open-math-lib/',
       coBrowser: 'https://cvms12.github.io/cobrowser/'
     };
-    const EXCLUDED_REWARD_APPS = new Set(['mywork-submission', 'open-math-lib', 'cobrowser']);
+    const EXCLUDED_REWARD_APPS = new Set(['open-math-lib', 'cobrowser']);
+    let classDropSyncStatus = null;
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     function applyTheme(dark) { document.documentElement.classList.toggle('dark', dark); }
@@ -656,7 +657,7 @@
       const offset = circ - (avg / 100) * circ;
       const pending = assignments.filter((a) => !a.latest_status).length;
       const doneCount = assignments.length - pending;
-      const quizAttempts = recentSubmissions.filter((r) => !EXCLUDED_REWARD_APPS.has(r.app_id)).length;
+      const quizAttempts = recentSubmissions.filter((r) => !EXCLUDED_REWARD_APPS.has(r.app_id) && r.app_id !== 'mywork-submission').length;
       const studyHrs = ((Number(summary.total_time_sec || 0)) / 3600).toFixed(1);
       const firstName = (user.fullName || 'Student').split(' ')[0];
 
@@ -772,7 +773,7 @@
         { id: 'math-pulse-I', name: 'MathPulse I', desc: 'Grade 6–10 HW & CW portal with timer, pacing & weak-topic detection.', url: APP_URLS.mathPulse, grad: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)', icon: '⚡' },
         { id: 'mathipie-s-AI', name: "MathiPie's AI", desc: 'Grade 6–8 smart math quiz generator with instant step-by-step grading.', url: APP_URLS.mathiPie, grad: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #ec4899 100%)', icon: '🥧' }
       ];
-      const quizSubs = recentSubmissions.filter((s) => !EXCLUDED_REWARD_APPS.has(s.app_id));
+      const quizSubs = recentSubmissions.filter((s) => !EXCLUDED_REWARD_APPS.has(s.app_id) && s.app_id !== 'mywork-submission');
       const dailyPct = Math.min(100, Math.round(((wallet.dailyRewardsEarned || 0) / Math.max(1, wallet.dailyRewardLimit || 5)) * 100));
 
       return `
@@ -859,21 +860,39 @@
 
     function renderAssignmentsView() {
       if (!dashboardData) return `<div class="p-10 text-center text-sm text-slate-400">Loading assignments…</div>`;
-      const { assignments, recentSubmissions } = dashboardData;
+      const { assignments, recentSubmissions, user } = dashboardData;
       const classDropSubs = recentSubmissions.filter((s) => s.app_id === 'mywork-submission');
+      const folderName = classDropSyncStatus?.studentFolder || user?.driveFolderName || '';
+      const folderId = classDropSyncStatus?.folderId || user?.driveFolderId || '';
+      const folderBadge = folderName
+        ? `<span class="px-2.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold">📁 ${esc(folderName)}</span>`
+        : classDropSyncStatus && !classDropSyncStatus.ok
+        ? `<span class="px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-100 text-[11px] font-semibold">Folder auto-sync pending setup</span>`
+        : `<span class="px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 text-[11px] font-semibold">Syncing Drive folder…</span>`;
 
       return `
         <div class="view-fade space-y-6">
-          <!-- Synced ClassDrop Portal Banner -->
-          <div class="rounded-2xl p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="background: linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #0284c7 100%)">
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">Synced with ClassDrop • XP Only</span>
-              <h2 class="text-xl font-extrabold mt-2">📁 ClassDrop Assignment Portal</h2>
-              <p class="text-xs text-emerald-50/90 mt-1">Open your PDF studio, view published teacher docs &amp; upload your work. Submissions mirror here automatically.</p>
+          <!-- Embedded ClassDrop Header + Live Iframe -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md">
+            <div class="p-4 sm:p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #0284c7 100%)">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">₹10 on Teacher-Evaluated 100%</span>
+                  ${folderBadge}
+                </div>
+                <h2 class="text-lg sm:text-xl font-extrabold mt-2">📁 Embedded ClassDrop Portal</h2>
+                <p class="text-[11px] text-emerald-50/90 mt-0.5">Upload PDFs &amp; work below. Submissions appear in your teacher's evaluation queue automatically.</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="syncClassDropFolder(true)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">↻ Sync Folder</button>
+                <button onclick="reloadClassDropFrame()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition">Reload</button>
+                ${folderId ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-emerald-950/35 hover:bg-emerald-950/55 text-white text-xs font-bold transition">Drive ↗</a>` : ''}
+                <a href="${APP_URLS.classDrop}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-white text-teal-900 hover:bg-emerald-50 text-xs font-extrabold transition">Fullscreen ↗</a>
+              </div>
             </div>
-            <a href="${APP_URLS.classDrop}" target="_blank" rel="noopener" class="shrink-0 px-5 py-2.5 rounded-xl bg-white text-teal-900 hover:bg-emerald-50 text-xs font-extrabold shadow-sm transition">
-              Open ClassDrop →
-            </a>
+            <iframe id="classDropFrame" src="${APP_URLS.classDrop}?embedded=1" title="ClassDrop Assignment Portal"
+              class="w-full h-[680px] border-0 bg-slate-50 dark:bg-slate-950"
+              allow="clipboard-read; clipboard-write" onload="pushClassDropSsoToFrame()"></iframe>
           </div>
 
           <!-- Teacher-Published Assignments -->
@@ -889,7 +908,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                       <span>${esc(a.app_icon)}</span>
                       <span class="text-sm font-bold ${done ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-white'}">${esc(a.title)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${done ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400' : 'bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400'}">${done ? `Completed ${Math.round(a.best_percentage || 0)}%` : 'Pending'}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.latest_status === 'graded' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400' : done ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400'}">${a.latest_status === 'graded' ? `Graded ${Math.round(a.best_percentage || 0)}%` : done ? 'Submitted' : 'Pending'}</span>
                     </div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(a.app_short_name)}${a.topic ? ` • ${esc(a.topic)}` : ''}${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
                   </div>
@@ -897,17 +916,27 @@
                     ${done ? 'Open Again' : 'Start Assignment →'}
                   </a>
                 </div>`;
-            }).join('') : `<div class="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-8 text-center text-xs text-slate-400">No assignments published yet. Use the ClassDrop button above to access your folders &amp; submit work.</div>`}
+            }).join('') : `<div class="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-6 text-center text-xs text-slate-400">No assignments published yet. Use the embedded ClassDrop portal above to view folders &amp; submit work.</div>`}
           </div>
 
-          <!-- ClassDrop Upload History -->
+          <!-- ClassDrop Evaluation & Upload History -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-            <h3 class="text-sm font-bold mb-3">Recent ClassDrop Uploads</h3>
-            ${classDropSubs.length ? `<div class="space-y-2 text-xs">${classDropSubs.map((s) => `
-              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2">
-                <div><b class="text-slate-900 dark:text-white">${esc(s.title)}</b><div class="text-[10px] text-slate-400">${esc(new Date(s.submitted_at).toLocaleString())}</div></div>
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 font-bold">Synced</span>
-              </div>`).join('')}</div>` : `<div class="text-xs text-slate-400 py-4 text-center">Your ClassDrop uploads will automatically appear here.</div>`}
+            <h3 class="text-sm font-bold mb-3">My ClassDrop Submissions &amp; Evaluations</h3>
+            ${classDropSubs.length ? `<div class="space-y-2 text-xs">${classDropSubs.map((s) => {
+              const isGraded = s.status === 'graded';
+              const fb = s.details?.feedback ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Teacher note: ${esc(s.details.feedback)}</div>` : '';
+              return `
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <b class="text-slate-900 dark:text-white">${esc(s.title)}</b>
+                    <div class="text-[10px] text-slate-400">${esc(new Date(s.submitted_at).toLocaleString())}</div>
+                    ${fb}
+                  </div>
+                  <span class="shrink-0 px-2.5 py-1 rounded-full font-bold tabular-nums ${isGraded ? (s.percentage >= 100 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-blue-500/15 text-blue-700 dark:text-blue-300') : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">
+                    ${isGraded ? `${Math.round(s.percentage)}% (${s.score}/${s.max_score})${s.percentage >= 100 ? ' • ₹10' : ''}` : 'Pending Evaluation'}
+                  </span>
+                </div>`;
+            }).join('')}</div>` : `<div class="text-xs text-slate-400 py-4 text-center">Your ClassDrop uploads will automatically appear here for grading &amp; rewards.</div>`}
           </div>
         </div>`;
     }
@@ -945,7 +974,7 @@
                   <div class="text-2xl mb-2">${esc(ap.icon)}</div>
                   <div class="text-xs font-bold">${esc(ap.short_name)}</div>
                   <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">${st ? `${st.attempts} activities` : '0 activities'}</div>
-                  <div class="mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${EXCLUDED_REWARD_APPS.has(ap.id) ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300'}">${EXCLUDED_REWARD_APPS.has(ap.id) ? 'XP Only' : 'XP + ₹10 (100%)'}</div>
+                  <div class="mt-2 text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${EXCLUDED_REWARD_APPS.has(ap.id) ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300'}">${EXCLUDED_REWARD_APPS.has(ap.id) ? 'XP Only' : ap.id === 'mywork-submission' ? 'XP + ₹10 (Graded 100%)' : 'XP + ₹10 (100%)'}</div>
                 </div>`;
             }).join('')}
           </div>
@@ -1057,9 +1086,9 @@
           </div>
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-2 text-xs">
             <h3 class="text-sm font-bold mb-3">Reward Rules Summary</h3>
-            <p>💯 Score <b>100%</b> on <b>MathPulse I</b> or <b>MathiPie's AI</b> to earn <b>₹10</b>.</p>
+            <p>💯 Score <b>100%</b> on <b>MathPulse I</b>, <b>MathiPie's AI</b>, or a <b>teacher-evaluated ClassDrop</b> upload to earn <b>₹10</b>.</p>
             <p>📅 Maximum <b>5 rewards per day</b> (₹50/day) and <b>₹500/month cap</b>.</p>
-            <p>⭐ <b>ClassDrop</b>, <b>OpenMath Library</b> &amp; <b>CoBrowser</b> earn learning XP only.</p>
+            <p>⭐ <b>OpenMath Library</b> &amp; <b>CoBrowser</b> earn learning XP only.</p>
           </div>
         </div>`;
     }
@@ -1119,11 +1148,37 @@
             </div>
           </div>
 
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold">📁 ClassDrop Evaluation Queue</h3>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">100% = ₹10 (max 5/day)</span>
+            </div>
+            <div class="space-y-2.5 text-xs max-h-96 overflow-y-auto">
+              ${(teacherData.pendingClassDrop || []).length ? teacherData.pendingClassDrop.map((s) => `
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <b>${esc(s.student_name)}</b> <span class="text-slate-400">(${esc(s.roll_no || s.email)})</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'graded' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">${s.status === 'graded' ? `Graded ${Math.round(s.percentage)}%` : 'Pending Evaluation'}</span>
+                      ${s.drive_folder_id ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(s.drive_folder_id)}" target="_blank" rel="noopener" class="text-teal-600 dark:text-teal-400 font-bold hover:underline">Open Folder ↗</a>` : ''}
+                    </div>
+                    <div class="font-medium mt-0.5 truncate">${esc(s.title)} • ${esc(new Date(s.submitted_at).toLocaleString())}</div>
+                  </div>
+                  <form onsubmit="handleGradeSubmission(event, '${esc(s.id)}')" class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <input name="score" type="number" min="0" max="100" value="${s.status === 'graded' ? s.score : 100}" required class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-center tabular-nums" title="Score out of 100" />
+                    <span class="text-slate-400">/100</span>
+                    <input name="feedback" value="${esc(s.details?.feedback || '')}" placeholder="Note (optional)" class="w-36 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900" />
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${s.status === 'graded' ? 'Update' : 'Save Grade'}</button>
+                  </form>
+                </div>`).join('') : `<div class="py-6 text-center text-slate-400">No ClassDrop submissions yet.</div>`}
+            </div>
+          </div>
+
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs overflow-x-auto">
             <h3 class="text-sm font-bold mb-3">Student Progress &amp; Rewards Ledger</h3>
             <table class="w-full text-xs text-left">
               <thead><tr class="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-400">
-                <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">Roll No</th><th class="py-2 pr-3">Grade</th><th class="py-2 pr-3">Subs</th><th class="py-2 pr-3">Avg %</th><th class="py-2 pr-3">XP</th><th class="py-2 pr-3">Earned</th><th class="py-2">Redeemed</th>
+                <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">Roll No</th><th class="py-2 pr-3">Grade</th><th class="py-2 pr-3">Drive Folder</th><th class="py-2 pr-3">Subs</th><th class="py-2 pr-3">Avg %</th><th class="py-2 pr-3">XP</th><th class="py-2 pr-3">Earned</th><th class="py-2">Redeemed</th>
               </tr></thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${students.length ? students.map((st) => `
@@ -1131,12 +1186,13 @@
                     <td class="py-2.5 pr-3 font-bold">${esc(st.full_name)}<div class="text-[10px] font-normal text-slate-400">${esc(st.email)}</div></td>
                     <td class="py-2.5 pr-3 font-mono">${esc(st.roll_no || '—')}</td>
                     <td class="py-2.5 pr-3">${esc(st.grade || '—')}</td>
+                    <td class="py-2.5 pr-3">${st.drive_folder_id ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(st.drive_folder_id)}" target="_blank" rel="noopener" class="text-teal-600 dark:text-teal-400 font-bold hover:underline">📁 ${esc(st.drive_folder_name || 'Open')}</a>` : (st.drive_folder_name ? esc(st.drive_folder_name) : '<span class="text-slate-400">—</span>')}</td>
                     <td class="py-2.5 pr-3 tabular-nums">${st.total_submissions}</td>
                     <td class="py-2.5 pr-3 font-bold text-blue-600 tabular-nums">${st.avg_percentage}%</td>
                     <td class="py-2.5 pr-3 tabular-nums">${st.total_xp}</td>
                     <td class="py-2.5 pr-3 font-bold text-emerald-600 tabular-nums">₹${st.earned_this_month}</td>
                     <td class="py-2.5 text-amber-600 tabular-nums">₹${st.redeemed_this_month}</td>
-                  </tr>`).join('') : `<tr><td colspan="8" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
+                  </tr>`).join('') : `<tr><td colspan="9" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1146,7 +1202,7 @@
     const VIEW_META = {
       home: { title: 'Hub Overview', sub: 'Start your day with a fresh math lesson! ☀️', render: renderHomeView },
       quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I & MathiPie's AI — ₹10 on 100% (max 5/day)", render: renderQuizzesRewardsView },
-      assignments: { title: 'Assignments', sub: 'Synced with ClassDrop (XP only)', render: renderAssignmentsView },
+      assignments: { title: 'Assignments', sub: 'Embedded ClassDrop portal — ₹10 on teacher-evaluated 100% (max 5/day)', render: renderAssignmentsView },
       xp: { title: 'Total XP Earned', sub: 'Learning XP across all 5 connected apps', render: renderXpView },
       library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (XP only)', render: renderLibraryView },
       cobrowser: { title: 'CoBrowser Live', sub: 'Shared live workspace & whiteboard (XP only)', render: renderCoBrowserView },
@@ -1167,6 +1223,7 @@
       if (view === 'teacher' && !hub.isTeacher()) view = 'home';
       activeView = view;
       renderCurrentView();
+      if (view === 'assignments') syncClassDropFolder(false);
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         const isActive = btn.dataset.nav === view;
         btn.classList.toggle('active-nav', isActive);
@@ -1179,7 +1236,49 @@
       toggleSidebar(false);
     }
 
+    // ---------- ClassDrop Embedded SSO & Folder Auto-Provision ----------
+    async function syncClassDropFolder(showFeedback = false) {
+      const res = await hub.ensureClassDropSession().catch(() => null);
+      if (res) {
+        classDropSyncStatus = res;
+        if (res.ok && res.studentFolder && dashboardData?.user) {
+          dashboardData.user.driveFolderName = res.studentFolder;
+          dashboardData.user.driveFolderId = res.folderId || '';
+        }
+        if (showFeedback) {
+          showToast(res.ok ? `Drive folder synced: ${res.studentFolder}` : (res.error || 'Folder sync needs Apps Script helper.'));
+        }
+        pushClassDropSsoToFrame();
+        if (activeView === 'assignments') renderCurrentView();
+      }
+    }
+
+    function pushClassDropSsoToFrame() {
+      const frame = document.getElementById('classDropFrame');
+      if (!frame || !frame.contentWindow || !classDropSyncStatus || !classDropSyncStatus.sessionToken) return;
+      frame.contentWindow.postMessage({
+        type: 'cvms12_classdrop_session',
+        payload: classDropSyncStatus
+      }, location.origin);
+    }
+
+    function reloadClassDropFrame() {
+      const frame = document.getElementById('classDropFrame');
+      if (frame) frame.src = `${APP_URLS.classDrop}?embedded=1&t=${Date.now()}`;
+    }
+
     // ---------- Teacher Actions ----------
+    async function handleGradeSubmission(e, submissionId) {
+      e.preventDefault();
+      const score = Number(e.target.score.value);
+      const feedback = e.target.feedback.value.trim();
+      const res = await hub.gradeSubmission(submissionId, { score, maxScore: 100, feedback });
+      if (!res.ok) return showToast(res.error || 'Failed to save grade.');
+      const pts = res.reward?.awardedPoints || 0;
+      showToast(pts > 0 ? `Graded ${res.percentage}%! Credited +₹${pts}.` : `Graded ${res.percentage}%.`);
+      loadAllData(true);
+    }
+
     async function handleCreateAssignment(e) {
       e.preventDefault();
       const res = await hub.createAssignment({

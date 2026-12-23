@@ -433,11 +433,15 @@
       return res;
     },
 
+    // ClassDrop Auto Drive Folder & SSO
+    ensureClassDropSession: () => apiFetch('/api/classdrop/session', { method: 'POST' }),
+
     // Teacher / Admin
     teacherOverview: () => apiFetch('/api/teacher/overview'),
     createAssignment: (payload) => apiFetch('/api/teacher/assignments', { method: 'POST', body: payload }),
     deleteAssignment: (id) => apiFetch(`/api/teacher/assignments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     reviewRedemption: (id, status) => apiFetch(`/api/teacher/redemptions/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+    gradeSubmission: (id, payload) => apiFetch(`/api/teacher/submissions/${encodeURIComponent(id)}/grade`, { method: 'POST', body: payload }),
     adjustPoints: (payload) => apiFetch('/api/teacher/points/adjust', { method: 'POST', body: payload }),
     async downloadReportCsv() {
       const res = await apiFetch('/api/teacher/reports/export.csv', { rawResponse: true });
