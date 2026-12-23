@@ -476,6 +476,9 @@
     let activeView = 'home';
     let dashboardData = null;
     let teacherData = null;
+    let assignTargetMode = 'all';
+    let selectedAssignStudentIds = new Set();
+    let assignStudentQuery = '';
     let autoRefreshTimer = null;
     let toastTimer = null;
 
@@ -1328,17 +1331,68 @@
                 <input id="taMax" type="number" value="100" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
               </div>
               <label class="flex items-center gap-2 font-semibold"><input id="taReward" type="checkbox" checked /> Eligible for ₹10 reward (100%, max 5/day)</label>
+
+              <!-- Assign To: All Students vs Select Specific Valid Students -->
+              <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                <div class="font-bold text-slate-700 dark:text-slate-200">Assign To</div>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                  <button type="button" id="assignModeAllBtn" onclick="setAssignTargetMode('all')" class="py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'all' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}">All Students (${students.length})</button>
+                  <button type="button" id="assignModePickBtn" onclick="setAssignTargetMode('selected')" class="py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'selected' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}">Select Students (<span id="selectedStudentCount">${selectedAssignStudentIds.size}</span>)</button>
+                </div>
+
+                <div id="assignStudentsPicker" class="${assignTargetMode === 'selected' ? '' : 'hidden'} space-y-2">
+                  <div class="flex items-center gap-1.5">
+                    <input type="text" id="assignStudentSearch" value="${esc(assignStudentQuery)}" oninput="filterAssignStudents(this.value)" placeholder="Search name, email or Roll No…" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]" />
+                    <button type="button" onclick="selectAllAssignStudents()" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-bold">All</button>
+                    <button type="button" onclick="clearAssignStudents()" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-bold">Clear</button>
+                  </div>
+                  <div id="assignStudentsList" class="max-h-40 overflow-y-auto space-y-1 pr-1 border border-slate-200/80 dark:border-slate-800 rounded-xl p-2 bg-slate-50/60 dark:bg-slate-950/40">
+                    ${students.length ? students.map((st) => `
+                      <label class="assign-student-row flex items-center gap-2 p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-800 cursor-pointer" data-search="${esc(`${st.full_name} ${st.email} ${st.roll_no || ''} ${st.grade || ''}`.toLowerCase())}">
+                        <input type="checkbox" class="assign-student-cb accent-blue-600 rounded" value="${esc(st.student_id)}" ${selectedAssignStudentIds.has(st.student_id) ? 'checked' : ''} onchange="toggleAssignStudent('${esc(st.student_id)}', this.checked)" />
+                        <span class="min-w-0 flex-1 truncate">
+                          <b class="text-slate-800 dark:text-slate-100">${esc(st.full_name)}</b>
+                          <span class="text-slate-400"> (${esc(st.roll_no || st.email)}${st.grade ? ` • G${esc(st.grade)}` : ''})</span>
+                        </span>
+                      </label>`).join('') : `<div class="text-center text-slate-400 py-3">No registered students yet.</div>`}
+                  </div>
+                </div>
+              </div>
+
               <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">Publish Assignment</button>
             </form>
 
-            <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-              <h3 class="text-sm font-bold mb-3">Reward Redemption Requests</h3>
-              <div class="space-y-2 text-xs max-h-80 overflow-y-auto">
-                ${(teacherData.redemptions || []).length ? teacherData.redemptions.map((r) => `
-                  <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div><b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b class="text-emerald-600">₹${r.points_rupees}</b> • ${esc(r.category)} <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${esc(r.status)}</span></div>
-                    ${r.status === 'pending' ? `<div class="flex gap-1.5"><button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button><button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
-                  </div>`).join('') : `<div class="py-8 text-center text-slate-400">No redemption requests yet.</div>`}
+            <div class="lg:col-span-7 space-y-5">
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+                <h3 class="text-sm font-bold mb-3">Published Assignments (${(teacherData.assignments || []).length})</h3>
+                <div class="space-y-2 text-xs max-h-56 overflow-y-auto pr-1">
+                  ${(teacherData.assignments || []).length ? teacherData.assignments.map((a) => {
+                    const targets = Array.isArray(a.targetStudentIds) ? a.targetStudentIds : [];
+                    const nameMap = Object.fromEntries(students.map((st) => [st.student_id, st.full_name]));
+                    const targetLabel = targets.length
+                      ? `Assigned to: ${targets.map((id) => esc(nameMap[id] || 'Student')).join(', ')}`
+                      : 'All Students';
+                    return `
+                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="font-bold truncate">${esc(a.app_icon)} ${esc(a.title)}</div>
+                          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">${esc(a.app_short_name)} • <b class="text-blue-600 dark:text-blue-400">${targetLabel}</b>${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
+                        </div>
+                        <button onclick="handleDeleteAssignment('${esc(a.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 font-bold hover:bg-rose-100">Remove</button>
+                      </div>`;
+                  }).join('') : `<div class="py-5 text-center text-slate-400">No active assignments published yet.</div>`}
+                </div>
+              </div>
+
+              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+                <h3 class="text-sm font-bold mb-3">Reward Redemption Requests</h3>
+                <div class="space-y-2 text-xs max-h-60 overflow-y-auto">
+                  ${(teacherData.redemptions || []).length ? teacherData.redemptions.map((r) => `
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div><b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b class="text-emerald-600">₹${r.points_rupees}</b> • ${esc(r.category)} <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${esc(r.status)}</span></div>
+                      ${r.status === 'pending' ? `<div class="flex gap-1.5"><button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button><button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
+                    </div>`).join('') : `<div class="py-6 text-center text-slate-400">No redemption requests yet.</div>`}
+                </div>
               </div>
             </div>
           </div>
@@ -1572,8 +1626,59 @@
       loadAllData(true);
     }
 
+    function setAssignTargetMode(mode) {
+      assignTargetMode = mode === 'selected' ? 'selected' : 'all';
+      const picker = document.getElementById('assignStudentsPicker');
+      const allBtn = document.getElementById('assignModeAllBtn');
+      const pickBtn = document.getElementById('assignModePickBtn');
+      if (picker) picker.classList.toggle('hidden', assignTargetMode !== 'selected');
+      if (allBtn) allBtn.className = `py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'all' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}`;
+      if (pickBtn) pickBtn.className = `py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'selected' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}`;
+    }
+
+    function toggleAssignStudent(studentId, checked) {
+      if (checked) selectedAssignStudentIds.add(studentId);
+      else selectedAssignStudentIds.delete(studentId);
+      const cnt = document.getElementById('selectedStudentCount');
+      if (cnt) cnt.textContent = String(selectedAssignStudentIds.size);
+    }
+
+    function filterAssignStudents(query) {
+      assignStudentQuery = String(query || '').trim().toLowerCase();
+      document.querySelectorAll('.assign-student-row').forEach((row) => {
+        const hay = row.getAttribute('data-search') || '';
+        row.classList.toggle('hidden', Boolean(assignStudentQuery && !hay.includes(assignStudentQuery)));
+      });
+    }
+
+    function selectAllAssignStudents() {
+      document.querySelectorAll('.assign-student-row:not(.hidden) .assign-student-cb').forEach((cb) => {
+        cb.checked = true;
+        selectedAssignStudentIds.add(cb.value);
+      });
+      const cnt = document.getElementById('selectedStudentCount');
+      if (cnt) cnt.textContent = String(selectedAssignStudentIds.size);
+    }
+
+    function clearAssignStudents() {
+      selectedAssignStudentIds.clear();
+      document.querySelectorAll('.assign-student-cb').forEach((cb) => { cb.checked = false; });
+      const cnt = document.getElementById('selectedStudentCount');
+      if (cnt) cnt.textContent = '0';
+    }
+
+    async function handleDeleteAssignment(id) {
+      const res = await hub.deleteAssignment(id);
+      if (!res.ok) return showToast(res.error || 'Could not remove assignment.');
+      showToast('Assignment removed.');
+      loadAllData(true);
+    }
+
     async function handleCreateAssignment(e) {
       e.preventDefault();
+      if (assignTargetMode === 'selected' && selectedAssignStudentIds.size === 0) {
+        return showToast('Please select at least one student (or switch to All Students).');
+      }
       const res = await hub.createAssignment({
         appId: document.getElementById('taApp').value,
         title: document.getElementById('taTitle').value.trim(),
@@ -1581,10 +1686,15 @@
         grade: document.getElementById('taGrade').value.trim(),
         dueDate: document.getElementById('taDue').value || null,
         maxScore: Number(document.getElementById('taMax').value || 100),
-        rewardEligible: document.getElementById('taReward').checked
+        rewardEligible: document.getElementById('taReward').checked,
+        studentIds: assignTargetMode === 'selected' ? Array.from(selectedAssignStudentIds) : []
       });
       if (!res.ok) return showToast(res.error || 'Failed to publish assignment.');
-      showToast('Assignment published!');
+      const targetMsg = assignTargetMode === 'selected' ? `to ${selectedAssignStudentIds.size} selected student(s)!` : 'to all students!';
+      selectedAssignStudentIds.clear();
+      assignTargetMode = 'all';
+      assignStudentQuery = '';
+      showToast(`Assignment published ${targetMsg}`);
       loadAllData(true);
     }
 
