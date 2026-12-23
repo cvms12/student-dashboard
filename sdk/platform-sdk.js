@@ -1,0 +1,369 @@
+/**
+ * CVMS12 Student Hub — Shared Platform SDK (v1.0)
+ * Drop this single script into any cvms12.github.io app to enable:
+ *   - Shared SSO session (same-origin localStorage across all 5 apps + Dashboard)
+ *   - Auto-synced submissions, XP & Rs 500/month reward wallet
+ *   - Cross-app shared state (weak topics, saved books, assignments)
+ *   - Instant cross-tab updates via BroadcastChannel
+ */
+(function (global) {
+  'use strict';
+
+  const SESSION_KEY = 'cvms12_hub_session';
+  const API_OVERRIDE_KEY = 'cvms12_hub_api_url';
+  const HUB_OVERRIDE_KEY = 'cvms12_hub_dashboard_url';
+  const DEFAULT_API_BASE = 'https://cvms12-student-hub-api.collabs-vms.workers.dev';
+  const DEFAULT_HUB_URL = 'https://cvms12.github.io/student-dashboard/';
+
+  const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('cvms12_hub_events') : null;
+  const listeners = new Set();
+
+  if (channel) {
+    channel.addEventListener('message', (ev) => {
+      listeners.forEach((fn) => {
+        try { fn(ev.data); } catch (e) { console.warn('[CVMS12Hub] listener error', e); }
+      });
+    });
+  }
+
+  function emit(type, payload = {}) {
+    const msg = { type, payload, at: Date.now() };
+    if (channel) {
+      try { channel.postMessage(msg); } catch (_) {}
+    }
+    listeners.forEach((fn) => {
+      try { fn(msg); } catch (_) {}
+    });
+  }
+
+  function getApiBase() {
+    const urlParam = new URLSearchParams(location.search).get('hubApi');
+    if (urlParam && /^https?:\/\//.test(urlParam)) {
+      localStorage.setItem(API_OVERRIDE_KEY, urlParam.replace(/\/+$/, ''));
+    }
+    return (
+      global.CVMS12_API_BASE ||
+      localStorage.getItem(API_OVERRIDE_KEY) ||
+      DEFAULT_API_BASE
+    ).replace(/\/+$/, '');
+  }
+
+  function setApiBase(url) {
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    if (clean) localStorage.setItem(API_OVERRIDE_KEY, clean);
+    else localStorage.removeItem(API_OVERRIDE_KEY);
+    return getApiBase();
+  }
+
+  function getHubUrl() {
+    return (
+      global.CVMS12_HUB_URL ||
+      localStorage.getItem(HUB_OVERRIDE_KEY) ||
+      DEFAULT_HUB_URL
+    );
+  }
+
+  function getSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.token) return null;
+      if (parsed.expiresAt && new Date(parsed.expiresAt).getTime() <= Date.now()) {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSession(session) {
+    if (!session || !session.token) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    const existing = getSession() || {};
+    const merged = {
+      token: session.token,
+      expiresAt: session.expiresAt || existing.expiresAt,
+      user: session.user || existing.user || null,
+      wallet: session.wallet || existing.wallet || null
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(merged));
+    emit('auth_changed', { user: merged.user });
+    return merged;
+  }
+
+  function clearSession() {
+    localStorage.removeItem(SESSION_KEY);
+    emit('auth_changed', { user: null });
+  }
+
+  function isApiConfigured() {
+    const base = getApiBase();
+    return Boolean(base && !base.includes('YOUR_SUBDOMAIN'));
+  }
+
+  async function apiFetch(path, options = {}) {
+    const base = getApiBase();
+    const session = getSession();
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+    if (session && session.token && !options.skipAuth) {
+      headers.Authorization = `Bearer ${session.token}`;
+    }
+
+    const res = await fetch(`${base}${path}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+    });
+
+    if (options.rawResponse) {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res;
+    }
+
+    const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (res.status === 401 && session && !options.skipAuth) {
+      clearSession();
+    }
+    if (!res.ok && data.ok !== false) {
+      data.ok = false;
+      data.error = data.error || `Request failed (${res.status})`;
+    }
+    return data;
+  }
+
+  function getLaunchContext() {
+    const sp = new URLSearchParams(location.search);
+    return {
+      assignmentId: sp.get('assignmentId') || null,
+      topic: sp.get('topic') || '',
+      grade: sp.get('grade') || '',
+      mode: sp.get('mode') || '',
+      fromHub: sp.get('fromHub') === '1'
+    };
+  }
+
+  function showToast(message, tone = 'info') {
+    if (typeof document === 'undefined') return;
+    let el = document.getElementById('cvms12-hub-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cvms12-hub-toast';
+      el.style.cssText =
+        'position:fixed;bottom:70px;right:16px;z-index:99999;max-width:340px;padding:10px 14px;border-radius:12px;' +
+        'font:600 13px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 12px 30px rgba(15,23,42,.2);' +
+        'transition:opacity .25s,transform .25s;opacity:0;transform:translateY(8px);pointer-events:none;';
+      document.body.appendChild(el);
+    }
+    const palette = {
+      success: 'background:#065f46;color:#ecfdf5;border:1px solid #10b981;',
+      warn: 'background:#92400e;color:#fffbeb;border:1px solid #f59e0b;',
+      error: 'background:#9f1239;color:#fff1f2;border:1px solid #f43f5e;',
+      info: 'background:#0f172a;color:#f8fafc;border:1px solid #334155;'
+    };
+    el.style.cssText += palette[tone] || palette.info;
+    el.textContent = message;
+    requestAnimationFrame(() => {
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+    });
+    clearTimeout(el._hideTimer);
+    el._hideTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(8px)';
+    }, 4200);
+  }
+
+  function mountBadge(opts = {}) {
+    if (typeof document === 'undefined' || document.getElementById('cvms12-hub-badge')) return;
+    const render = () => {
+      let wrap = document.getElementById('cvms12-hub-badge');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'cvms12-hub-badge';
+        wrap.style.cssText =
+          'position:fixed;bottom:14px;right:14px;z-index:99998;display:flex;align-items:center;gap:8px;' +
+          'padding:7px 11px;border-radius:999px;background:rgba(15,23,42,.92);color:#f8fafc;' +
+          'backdrop-filter:blur(10px);border:1px solid rgba(148,163,184,.28);' +
+          'box-shadow:0 8px 24px rgba(15,23,42,.28);font:600 12px/1 system-ui,-apple-system,sans-serif;';
+        document.body.appendChild(wrap);
+      }
+
+      const session = getSession();
+      const hubUrl = getHubUrl();
+      if (session && session.user) {
+        const name = (session.user.fullName || 'Student').split(' ')[0];
+        const pts = session.wallet ? `₹${session.wallet.availablePoints}/${session.wallet.monthlyCap}` : `${session.user.totalXp || 0} XP`;
+        const ctx = getLaunchContext();
+        const taskTag = ctx.assignmentId ? `<span style="background:#f59e0b;color:#0f172a;padding:3px 7px;border-radius:999px;font-size:10px;font-weight:800;">ASSIGNED</span>` : '';
+        wrap.innerHTML =
+          `<a href="${hubUrl}" style="color:#7dd3fc;text-decoration:none;display:flex;align-items:center;gap:5px;font-weight:700;">← Hub</a>` +
+          `<span style="opacity:.35;">|</span>` +
+          `<span style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(name)}</span>` +
+          `<span style="background:#059669;color:#ecfdf5;padding:3px 7px;border-radius:999px;font-size:11px;font-weight:700;">${escapeHtml(pts)}</span>` +
+          taskTag;
+      } else {
+        wrap.innerHTML =
+          `<a href="${hubUrl}" style="color:#38bdf8;text-decoration:none;font-weight:700;">⚡ Sign in to Student Hub to sync points</a>`;
+      }
+    };
+
+    render();
+    listeners.add(render);
+    window.addEventListener('storage', (e) => {
+      if (e.key === SESSION_KEY) render();
+    });
+    if (getSession() && isApiConfigured()) {
+      hub.refreshProfile().then(render).catch(() => {});
+    }
+    return render;
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  const hub = {
+    SESSION_KEY,
+    getApiBase,
+    setApiBase,
+    getHubUrl,
+    isApiConfigured,
+    getSession,
+    getUser: () => (getSession() ? getSession().user : null),
+    isAuthenticated: () => Boolean(getSession()),
+    isTeacher: () => {
+      const u = hub.getUser();
+      return Boolean(u && (u.role === 'teacher' || u.role === 'admin'));
+    },
+    getLaunchContext,
+    showToast,
+    mountBadge,
+    onEvent(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+
+    // Auth
+    async register(payload) {
+      return apiFetch('/api/auth/register', { method: 'POST', body: payload, skipAuth: true });
+    },
+    async login(payload) {
+      const res = await apiFetch('/api/auth/login', { method: 'POST', body: payload, skipAuth: true });
+      if (res.ok && res.token) saveSession(res);
+      return res;
+    },
+    async requestOtp(email, purpose = 'login') {
+      return apiFetch('/api/auth/request-otp', { method: 'POST', body: { email, purpose }, skipAuth: true });
+    },
+    async verifyOtp(email, otp, purpose = 'login') {
+      const res = await apiFetch('/api/auth/verify-otp', { method: 'POST', body: { email, otp, purpose }, skipAuth: true });
+      if (res.ok && res.token) saveSession(res);
+      return res;
+    },
+    async resetPassword(email, otp, newPassword) {
+      return apiFetch('/api/auth/reset-password', { method: 'POST', body: { email, otp, newPassword }, skipAuth: true });
+    },
+    async logout() {
+      if (getSession() && isApiConfigured()) {
+        await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      }
+      clearSession();
+    },
+    async refreshProfile() {
+      if (!getSession() || !isApiConfigured()) return null;
+      const res = await apiFetch('/api/auth/me');
+      if (res.ok && res.user) {
+        saveSession({ token: getSession().token, expiresAt: getSession().expiresAt, user: res.user, wallet: res.wallet });
+      }
+      return res;
+    },
+    async updateProfile(patch) {
+      const res = await apiFetch('/api/auth/me', { method: 'PATCH', body: patch });
+      if (res.ok && res.user && getSession()) {
+        saveSession({ ...getSession(), user: res.user });
+      }
+      return res;
+    },
+
+    // Dashboard & Sync
+    getDashboard: () => apiFetch('/api/dashboard'),
+    getAssignments: (appId) => apiFetch(`/api/assignments${appId ? `?appId=${encodeURIComponent(appId)}` : ''}`),
+    async submitResult(payload) {
+      if (!getSession()) {
+        showToast('Sign in to Student Hub to save your score & earn rewards.', 'warn');
+        return { ok: false, unauthenticated: true };
+      }
+      if (!isApiConfigured()) {
+        return { ok: false, error: 'Hub API URL not configured yet.' };
+      }
+      const ctx = getLaunchContext();
+      const body = Object.assign({ assignmentId: ctx.assignmentId }, payload);
+      const res = await apiFetch('/api/submissions', { method: 'POST', body });
+      if (res.ok) {
+        if (res.wallet) {
+          saveSession({ ...getSession(), wallet: res.wallet });
+        }
+        emit('submission_created', { appId: payload.appId, percentage: res.percentage, reward: res.reward });
+        const msg = res.duplicate
+          ? 'Already synced to Student Hub.'
+          : res.reward && res.reward.awardedPoints > 0
+          ? `Synced! +${res.reward.awardedPoints} Pts (₹${res.reward.awardedPoints}) • +${res.reward.awardedXp} XP`
+          : `Synced to Student Hub! +${res.reward?.awardedXp || 0} XP`;
+        showToast(msg, 'success');
+      } else {
+        showToast(`Sync skipped: ${res.error || 'Try again'}`, 'warn');
+      }
+      return res;
+    },
+
+    // Rewards
+    getRewards: (month) => apiFetch(`/api/rewards${month ? `?month=${encodeURIComponent(month)}` : ''}`),
+    async redeemPoints(points, category, notes = '') {
+      const res = await apiFetch('/api/rewards/redeem', { method: 'POST', body: { points, category, notes } });
+      if (res.ok && res.wallet) {
+        saveSession({ ...getSession(), wallet: res.wallet });
+        emit('rewards_changed', { wallet: res.wallet });
+      }
+      return res;
+    },
+
+    // Cross-App Shared State
+    getSharedState: (namespace, key) =>
+      apiFetch(`/api/state/${encodeURIComponent(namespace)}${key ? `/${encodeURIComponent(key)}` : ''}`),
+    async setSharedState(namespace, key, value, appId = '') {
+      if (!getSession() || !isApiConfigured()) return { ok: false };
+      const res = await apiFetch(`/api/state/${encodeURIComponent(namespace)}/${encodeURIComponent(key)}`, {
+        method: 'PUT',
+        body: { value, appId }
+      });
+      if (res.ok) emit('state_updated', { namespace, key, appId });
+      return res;
+    },
+
+    // Teacher / Admin
+    teacherOverview: () => apiFetch('/api/teacher/overview'),
+    createAssignment: (payload) => apiFetch('/api/teacher/assignments', { method: 'POST', body: payload }),
+    deleteAssignment: (id) => apiFetch(`/api/teacher/assignments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    reviewRedemption: (id, status) => apiFetch(`/api/teacher/redemptions/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+    adjustPoints: (payload) => apiFetch('/api/teacher/points/adjust', { method: 'POST', body: payload }),
+    async downloadReportCsv() {
+      const res = await apiFetch('/api/teacher/reports/export.csv', { rawResponse: true });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cvms12-student-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  global.CVMS12Hub = hub;
+})(window);
