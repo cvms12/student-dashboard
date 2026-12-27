@@ -457,6 +457,13 @@
     teacherSaveMeet: (studentId, value) =>
       apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
 
+    // Per-student 1-on-1 CoBrowser session control (teacher initiates/closes; student auto-syncs)
+    getCoBrowserState: () => apiFetch('/api/state/cobrowser/session'),
+    teacherGetCoBrowser: (studentId) =>
+      apiFetch(`/api/teacher/cobrowser/${encodeURIComponent(studentId)}`),
+    teacherSaveCoBrowser: (studentId, value) =>
+      apiFetch(`/api/teacher/cobrowser/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
+
     // ClassDrop Native Integration (Auto Drive Folder, Files, Download, Upload)
     ensureClassDropSession: () => apiFetch('/api/classdrop/session', { method: 'POST' }),
     listClassDropFiles: (payload = {}) => apiFetch('/api/classdrop/files', { method: 'POST', body: payload }),

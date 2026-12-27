@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <script src="./sdk/platform-sdk.js?v=20261227b"></script>
+  <script src="./sdk/platform-sdk.js?v=20261227c"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
@@ -365,9 +365,12 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
                 OpenMath Library
               </button>
-              <button data-nav="cobrowser" onclick="navigate('cobrowser')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-                CoBrowser Live
+              <button data-nav="cobrowser" onclick="navigate('cobrowser')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
+                <span class="flex items-center gap-3">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+                  CoBrowser Live
+                </span>
+                <span id="navCbChip" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-500 text-white animate-pulse">● LIVE</span>
               </button>
               <button data-nav="whiteboard" onclick="navigate('whiteboard')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
@@ -493,6 +496,7 @@
     let selectedAssignStudentIds = new Set();
     let assignStudentQuery = '';
     let autoRefreshTimer = null;
+    let meetStatusTimer = null;
     let toastTimer = null;
 
     const EXTERNAL_DASHBOARD_URL = 'https://dashboard.math.eduspace.work/';
@@ -511,15 +515,31 @@
     let whiteboardSearch = '';
     let meetStudentId = '';
     let meetSearch = '';
+    let cobrowserStudentId = '';
+    let cobrowserSearch = '';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const getWhiteboardRoom = (studentId) =>
       `mp-${String(studentId || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
     const getMeetRoom = (studentId) =>
       `mpmeet-${String(studentId || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30)}`;
+    const getCoBrowserRoom = (studentId) =>
+      `MPCB-${String(studentId || 'guest').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
     const isStudentMeetLive = () => {
       const ses = dashboardData?.sharedState?.meet?.session;
       return Boolean(ses && ses.status === 'live');
     };
+    const isStudentCoBrowserOpen = () => {
+      const ses = dashboardData?.sharedState?.cobrowser?.session;
+      return Boolean(ses && ses.open === true);
+    };
+    function toggleContainerFullscreen(elId) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      try {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      } catch {}
+    }
 
     function applyTheme(dark) { document.documentElement.classList.toggle('dark', dark); }
     function toggleTheme() {
@@ -710,6 +730,7 @@
     async function handleLogout() {
       await hub.logout();
       if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      if (meetStatusTimer) clearInterval(meetStatusTimer);
       dashboardData = null;
       teacherData = null;
       renderShell();
@@ -771,6 +792,45 @@
       if (autoRefreshTimer) clearInterval(autoRefreshTimer);
       // Auto refresh every 1 hour (3,600,000 ms)
       autoRefreshTimer = setInterval(() => { if (hub.isAuthenticated()) loadAllData(true); }, 3600000);
+      // Lightweight 15s Meet live-status ping for students so "● Join Live Session" lights up fast
+      if (meetStatusTimer) clearInterval(meetStatusTimer);
+      if (!hub.isTeacher()) {
+        meetStatusTimer = setInterval(checkStudentMeetLive, 15000);
+      }
+    }
+
+    async function checkStudentMeetLive() {
+      if (!hub.isAuthenticated() || hub.isTeacher() || !dashboardData) return;
+      try {
+        if (!dashboardData.sharedState) dashboardData.sharedState = {};
+        if (activeView !== 'meet') {
+          const prevM = isStudentMeetLive();
+          const resM = await hub.getMeetState();
+          if (resM.ok) {
+            if (!dashboardData.sharedState.meet) dashboardData.sharedState.meet = {};
+            dashboardData.sharedState.meet.session = resM.value || null;
+            const nowM = isStudentMeetLive();
+            if (nowM !== prevM) {
+              updateSidebarBadges();
+              if (activeView === 'home') renderCurrentView();
+              if (nowM) showToast('Teacher started your Live Session — click Join Session!');
+            }
+          }
+        }
+        const prevC = isStudentCoBrowserOpen();
+        const resC = await hub.getCoBrowserState();
+        if (resC.ok) {
+          if (!dashboardData.sharedState.cobrowser) dashboardData.sharedState.cobrowser = {};
+          dashboardData.sharedState.cobrowser.session = resC.value || null;
+          const nowC = isStudentCoBrowserOpen();
+          if (nowC !== prevC) {
+            updateSidebarBadges();
+            if (activeView === 'cobrowser') renderCurrentView();
+            if (nowC) showToast('Teacher opened CoBrowser Live for you!');
+            else if (prevC) showToast('Teacher closed CoBrowser Live.');
+          }
+        }
+      } catch {}
     }
 
     async function loadAllData(silent = false) {
@@ -797,7 +857,7 @@
           setSyncStatus(false, err.message || 'Teacher sync error');
         }
       }
-      if (activeView && dashboardData && activeView !== 'whiteboard' && activeView !== 'meet') renderCurrentView();
+      if (activeView && dashboardData && activeView !== 'whiteboard' && activeView !== 'meet' && activeView !== 'cobrowser') renderCurrentView();
     }
 
     function updateSidebarBadges() {
@@ -820,6 +880,13 @@
         mChip.className = liveNow
           ? 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500 text-white animate-pulse'
           : 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      }
+      const cChip = document.getElementById('navCbChip');
+      if (cChip) {
+        const cbLive = hub.isTeacher()
+          ? (teacherData?.students || []).some((s) => s.cobrowser_open)
+          : isStudentCoBrowserOpen();
+        cChip.classList.toggle('hidden', !cbLive);
       }
     }
 
@@ -1291,22 +1358,127 @@
     }
 
     function renderCoBrowserView() {
-      const sessions = (dashboardData?.recentSubmissions || []).filter((s) => s.app_id === 'cobrowser');
+      const u = hub.getUser() || {};
+      const isT = hub.isTeacher();
+      const students = isT ? (teacherData?.students || []) : [];
+
+      if (isT) {
+        if (!students.length) {
+          return `
+            <div class="view-fade bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center space-y-2 shadow-xs">
+              <div class="text-3xl">🌐</div>
+              <h3 class="text-base font-bold">No Registered Students Yet</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Once students register, you can launch and close each student's private 1-on-1 CoBrowser session directly from here or inside Meet.</p>
+            </div>`;
+        }
+        if (!cobrowserStudentId || !students.some((s) => s.student_id === cobrowserStudentId)) {
+          cobrowserStudentId = students[0].student_id;
+        }
+      }
+
+      const activeStudent = isT ? students.find((s) => s.student_id === cobrowserStudentId) : null;
+      const targetStudentId = isT ? activeStudent.student_id : u.id;
+      const cbRoom = getCoBrowserRoom(targetStudentId);
+      const isOpen = isT ? Boolean(activeStudent?.cobrowser_open) : isStudentCoBrowserOpen();
+      const cbUrl = new URL(APP_URLS.coBrowser);
+      cbUrl.searchParams.set('room', cbRoom);
+      cbUrl.searchParams.set('role', isT ? 'teacher' : 'student');
+      cbUrl.searchParams.set('name', u.fullName || (isT ? 'Teacher' : 'Student'));
+      cbUrl.searchParams.set('autoJoin', '1');
+
+      const q = cobrowserSearch.trim().toLowerCase();
+      const filtered = isT
+        ? students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q))
+        : [];
+
       return `
-        <div class="view-fade space-y-5">
-          <div class="rounded-2xl p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="background: linear-gradient(135deg, #6d28d9 0%, #c026d3 100%)">
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">XP Only</span>
-              <h2 class="text-xl font-extrabold mt-2">🌐 CoBrowser Live Workspace</h2>
-              <p class="text-xs text-purple-100 mt-1">Shared browser, whiteboard, screen share &amp; co-play rooms synced with your identity.</p>
+        <div class="view-fade space-y-3">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${isOpen ? 'bg-purple-500/20 text-purple-600 dark:text-purple-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'} flex items-center justify-center text-lg shrink-0">🌐</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 dark:text-white truncate flex items-center gap-2">
+                  ${isT ? `CoBrowser with ${esc(activeStudent.full_name)}` : 'Shared CoBrowser Live'}
+                  ${isOpen ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-600 text-white">● LIVE</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Closed</span>`}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                  Auto-joined with your login — shared browser, games, tabs &amp; whiteboard (${isT ? 'you control open/close' : 'controlled by teacher'})
+                </div>
+              </div>
             </div>
-            <a href="${APP_URLS.coBrowser}" target="_blank" rel="noopener" class="shrink-0 px-5 py-2.5 rounded-xl bg-white text-purple-900 text-xs font-extrabold">Launch CoBrowser →</a>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${isT ? `
+                <input id="cbStudentSearch" type="text" value="${esc(cobrowserSearch)}" oninput="filterCoBrowserStudents(this.value)" placeholder="Filter student…" class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                <select id="cbStudentSelect" onchange="selectCoBrowserStudent(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                  ${(filtered.length ? filtered : students).map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === cobrowserStudentId ? 'selected' : ''}>${s.cobrowser_open ? '● ' : ''}${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('')}
+                </select>
+                <button onclick="setCoBrowserSessionOpen(${isOpen ? 'false' : 'true'})" class="px-3.5 py-1.5 rounded-lg ${isOpen ? 'bg-rose-600 hover:bg-rose-700' : 'bg-purple-600 hover:bg-purple-700'} text-white text-xs font-bold transition whitespace-nowrap">
+                  ${isOpen ? 'Close CoBrowser' : 'Start CoBrowser'}
+                </button>
+              ` : ''}
+              ${isOpen ? `
+                <button onclick="toggleContainerFullscreen('cobrowserContainer')" title="Full Screen" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition flex items-center gap-1">⛶ <span class="hidden sm:inline">Full Screen</span></button>
+                <a href="${esc(cbUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition whitespace-nowrap">Pop Out ↗</a>
+              ` : ''}
+            </div>
           </div>
-          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-            <h3 class="text-sm font-bold mb-3">Recent Live Sessions</h3>
-            ${sessions.length ? `<div class="space-y-2 text-xs">${sessions.map((s) => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex justify-between"><span class="font-semibold">${esc(s.title)}</span><span class="text-slate-400">${esc(new Date(s.submitted_at).toLocaleString())}</span></div>`).join('')}</div>` : `<div class="text-xs text-slate-400 py-6 text-center">No live sessions recorded yet.</div>`}
-          </div>
+
+          ${isOpen ? `
+            <div id="cobrowserContainer" class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900" style="height: calc(100vh - 220px); min-height: 580px;">
+              <iframe
+                id="cobrowserFrame"
+                src="${esc(cbUrl.toString())}"
+                class="w-full h-full border-0 block"
+                title="CoBrowser Live Workspace"
+                allow="camera; microphone; display-capture; fullscreen; clipboard-read; clipboard-write; autoplay"
+              ></iframe>
+            </div>
+          ` : `
+            <div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-12 text-center space-y-3">
+              <div class="text-4xl">🌐</div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">
+                ${isT ? `CoBrowser is closed for ${esc(activeStudent.full_name)}` : 'Waiting for your teacher to start CoBrowser'}
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                ${isT
+                  ? 'Click Start CoBrowser above (or inside Live Session / Meet) and it will automatically open on the student side with all games & shared tools synced live.'
+                  : 'As soon as your teacher opens CoBrowser from their portal or inside Live Session, this screen will automatically open into your shared room — no room code needed!'}
+              </p>
+              ${isT ? `<button onclick="setCoBrowserSessionOpen(true)" class="mt-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm">Start CoBrowser for ${esc(activeStudent.full_name)} →</button>` : ''}
+            </div>
+          `}
         </div>`;
+    }
+
+    function selectCoBrowserStudent(studentId) {
+      cobrowserStudentId = studentId;
+      renderCurrentView();
+    }
+
+    function filterCoBrowserStudents(val) {
+      cobrowserSearch = val;
+      const sel = document.getElementById('cbStudentSelect');
+      if (!sel || !teacherData?.students) return;
+      const q = val.trim().toLowerCase();
+      const filtered = teacherData.students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q));
+      const list = filtered.length ? filtered : teacherData.students;
+      sel.innerHTML = list.map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === cobrowserStudentId ? 'selected' : ''}>${s.cobrowser_open ? '● ' : ''}${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('');
+    }
+
+    async function setCoBrowserSessionOpen(open) {
+      if (!hub.isTeacher() || !cobrowserStudentId) return;
+      const res = await hub.teacherSaveCoBrowser(cobrowserStudentId, {
+        open: Boolean(open),
+        hostName: hub.getUser()?.fullName || 'Teacher',
+        updatedAt: Date.now()
+      });
+      if (!res.ok) return showToast(res.error || 'Could not update CoBrowser status.');
+      const row = (teacherData?.students || []).find((s) => s.student_id === cobrowserStudentId);
+      if (row) row.cobrowser_open = Boolean(open);
+      updateSidebarBadges();
+      renderCurrentView();
+      showToast(open ? 'CoBrowser opened for you & student!' : 'CoBrowser closed for both.');
     }
 
     function renderReportsView() {
@@ -1585,11 +1757,12 @@
                   ${(filteredStudents.length ? filteredStudents : students).map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === whiteboardStudentId ? 'selected' : ''}>${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('')}
                 </select>
               ` : ''}
-              <a href="${esc(wbUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition whitespace-nowrap">Open Full Screen ↗</a>
+              <button onclick="toggleContainerFullscreen('whiteboardContainer')" title="Full Screen" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition flex items-center gap-1">⛶ <span class="hidden sm:inline">Full Screen</span></button>
+              <a href="${esc(wbUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition whitespace-nowrap">Pop Out ↗</a>
             </div>
           </div>
 
-          <div class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900" style="height: calc(100vh - 220px); min-height: 540px;">
+          <div id="whiteboardContainer" class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900" style="height: calc(100vh - 220px); min-height: 540px;">
             <iframe
               id="eduboardFrame"
               src="${esc(wbUrl.toString())}"
@@ -1666,6 +1839,8 @@
       const roomLabel = isT ? `1-on-1 with ${activeStudent.full_name}` : `${u.fullName || 'Student'} ↔ Teacher`;
       const meetUrl = new URL('./meet.html', location.href);
       meetUrl.searchParams.set('room', room);
+      meetUrl.searchParams.set('wbRoom', getWhiteboardRoom(targetStudentId));
+      meetUrl.searchParams.set('cbRoom', getCoBrowserRoom(targetStudentId));
       meetUrl.searchParams.set('roomLabel', roomLabel);
       meetUrl.searchParams.set('role', isT ? 'teacher' : 'student');
       meetUrl.searchParams.set('name', u.fullName || (isT ? 'Teacher' : 'Student'));
@@ -1701,11 +1876,12 @@
                 </select>
               ` : ''}
               <button onclick="${isT ? `openStudentWhiteboard('${esc(activeStudent.student_id)}')` : `navigate('whiteboard')`}" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition whitespace-nowrap">Whiteboard</button>
-              <a href="${esc(meetUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition whitespace-nowrap">Open Full Screen ↗</a>
+              <button onclick="toggleContainerFullscreen('meetContainer')" title="Full Screen" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition flex items-center gap-1">⛶ <span class="hidden sm:inline">Full Screen</span></button>
+              <a href="${esc(meetUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition whitespace-nowrap">Pop Out ↗</a>
             </div>
           </div>
 
-          <div class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-slate-950" style="height: calc(100vh - 220px); min-height: 580px;">
+          <div id="meetContainer" class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-slate-950" style="height: calc(100vh - 220px); min-height: 580px;">
             <iframe
               id="meetFrame"
               src="${esc(meetUrl.toString())}"
@@ -1770,6 +1946,18 @@
         if (msg.type === 'MEET_OPEN_WHITEBOARD') {
           if (hub.isTeacher() && meetStudentId) openStudentWhiteboard(meetStudentId);
           else navigate('whiteboard');
+        } else if (msg.type === 'MEET_COBROWSER_STATE' && hub.isTeacher() && meetStudentId) {
+          if (getMeetRoom(meetStudentId) !== msg.room) return;
+          try {
+            await hub.teacherSaveCoBrowser(meetStudentId, {
+              open: Boolean(msg.open),
+              hostName: hub.getUser()?.fullName || 'Teacher',
+              updatedAt: Date.now()
+            });
+            const row = (teacherData?.students || []).find((s) => s.student_id === meetStudentId);
+            if (row) row.cobrowser_open = Boolean(msg.open);
+            updateSidebarBadges();
+          } catch {}
         } else if (msg.type === 'MEET_SESSION_STATUS' && hub.isTeacher() && meetStudentId) {
           if (getMeetRoom(meetStudentId) !== msg.room) return;
           try {
@@ -1792,7 +1980,7 @@
       assignments: { title: 'Assignments', sub: 'Upload work & download docs — 1,000 MPC (₹10) on teacher-evaluated 100%', render: renderAssignmentsView },
       xp: { title: 'Total XP Earned', sub: 'Doubling XP (max 5 levels/day) • Resets 1st of month', render: renderXpView },
       library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (no XP/MPC)', render: renderLibraryView },
-      cobrowser: { title: 'CoBrowser Live', sub: 'Shared live workspace & whiteboard (no XP/MPC)', render: renderCoBrowserView },
+      cobrowser: { title: 'CoBrowser Live', sub: 'Auto-synced 1-on-1 shared browser, games & tabs (teacher controlled)', render: renderCoBrowserView },
       whiteboard: { title: 'Live Whiteboard', sub: 'Private 1-on-1 real-time board synced with your login (auto-saved)', render: renderWhiteboardView },
       meet: { title: 'Live Session', sub: '1-on-1 video call, screen sharing & virtual backgrounds', render: renderMeetView },
       reports: { title: 'Reports & Focus', sub: 'Cross-app accuracy & weak-topic recommendations', render: renderReportsView },

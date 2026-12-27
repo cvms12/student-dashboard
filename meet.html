@@ -202,8 +202,14 @@
         <button id="layoutBtn" type="button" title="Switch Layout (Spotlight / Grid)" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-700/60 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
           <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i><span class="hidden sm:inline" id="layoutLabel">Grid</span>
         </button>
-        <button id="openWbQuickBtn" type="button" title="Open Live Whiteboard" class="hidden px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
-          <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Whiteboard</span>
+        <button id="openWbQuickBtn" type="button" title="Toggle Live Whiteboard in Call" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i><span class="hidden sm:inline" id="wbToggleLabel">Whiteboard</span>
+        </button>
+        <button id="openCbQuickBtn" type="button" title="Start / Close CoBrowser for Both" class="hidden px-2.5 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/35 text-purple-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="globe" class="w-3.5 h-3.5"></i><span class="hidden sm:inline" id="cbToggleLabel">CoBrowser</span>
+        </button>
+        <button id="fullscreenBtn" type="button" title="Full Screen" class="p-1.5 rounded-xl hover:bg-slate-700/60 cursor-pointer">
+          <i data-lucide="maximize-2" class="w-4 h-4"></i>
         </button>
         <button id="callCopyBtn" type="button" title="Copy Invite Link" class="p-1.5 rounded-xl hover:bg-slate-700/60 cursor-pointer">
           <i data-lucide="link" class="w-4 h-4"></i>
@@ -214,8 +220,31 @@
       </div>
     </header>
 
-    <!-- Main Stage + Optional Side Drawer -->
-    <div class="flex-1 min-h-0 flex gap-3 px-4 pb-2 relative">
+    <!-- Main Stage + Optional Shared Tool Panel + Optional Side Drawer -->
+    <div id="callBody" class="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 px-4 pb-2 relative">
+      <!-- Shared Embedded Whiteboard / CoBrowser Stage (keeps video call alive!) -->
+      <section id="sharedToolPanel" class="hidden flex-1 min-w-0 min-h-0 rounded-2xl overflow-hidden border border-slate-700/70 bg-slate-950 shadow-2xl flex flex-col">
+        <div class="px-3 py-2 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="sharedToolIcon" class="text-sm">🌐</span>
+            <span id="sharedToolTitle" class="text-xs font-bold text-white truncate">CoBrowser Live</span>
+            <span id="sharedToolBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 whitespace-nowrap">Synced Live</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="sharedToolFsBtn" type="button" title="Full Screen Tool" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 cursor-pointer">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="sharedToolCloseBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer">Close</button>
+          </div>
+        </div>
+        <iframe
+          id="sharedToolFrame"
+          class="flex-1 w-full h-full border-0 bg-white block"
+          title="Shared Classroom Tool"
+          allow="camera; microphone; display-capture; fullscreen; clipboard-read; clipboard-write; autoplay"
+        ></iframe>
+      </section>
+
       <!-- Video Stage -->
       <div id="videoStage" class="flex-1 min-w-0 min-h-0 relative grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch justify-center">
         <!-- Remote Video Tile -->
@@ -378,9 +407,12 @@
     const state = {
       room: sanitizeRoom(params.get('room') || 'demo-meet'),
       roomLabel: (params.get('roomLabel') || '').slice(0, 44),
+      wbRoom: sanitizeRoom(params.get('wbRoom') || ''),
+      cbRoom: String(params.get('cbRoom') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24),
       role: (params.get('role') || 'teacher').toLowerCase() === 'student' ? 'student' : 'teacher',
       name: (params.get('name') || ((params.get('role') || 'teacher').toLowerCase() === 'student' ? 'Student' : 'Teacher')).slice(0, 28),
       uid: params.get('uid') || `m_${Math.random().toString(36).slice(2, 9)}`,
+      activeTool: null, // null | 'whiteboard' | 'cobrowser'
       inCall: false,
       micOn: true,
       camOn: true,
@@ -492,7 +524,99 @@
       $('localAvatar').textContent = initial;
       $('joinBtnLabel').textContent = state.role === 'teacher' ? 'Start Live Session' : 'Join Session';
       $('leaveLabel').textContent = state.role === 'teacher' ? 'End Call' : 'Leave';
-      if (isEmbedded) $('openWbQuickBtn').classList.remove('hidden');
+      $('openCbQuickBtn').classList.toggle('hidden', state.role !== 'teacher');
+    }
+
+    function getSharedToolUrl(tool) {
+      if (tool === 'whiteboard') {
+        const u = new URL('./eduboard.html', location.href);
+        const wbRoom = state.wbRoom || state.room.replace(/^mpmeet-/, 'mp-');
+        u.searchParams.set('room', wbRoom);
+        u.searchParams.set('roomLabel', state.roomLabel || wbRoom);
+        u.searchParams.set('role', state.role);
+        u.searchParams.set('name', state.name);
+        u.searchParams.set('uid', state.uid);
+        return u.toString();
+      }
+      const cbCode = state.cbRoom || (`MPCB-${state.room.replace(/^mpmeet-/, '').replace(/[^a-z0-9]/gi, '').slice(0, 8)}`).toUpperCase();
+      const u = new URL('https://cvms12.github.io/cobrowser/');
+      u.searchParams.set('room', cbCode);
+      u.searchParams.set('role', state.role);
+      u.searchParams.set('name', state.name);
+      u.searchParams.set('autoJoin', '1');
+      return u.toString();
+    }
+
+    function setSharedTool(tool, opts = {}) {
+      const fromRemote = Boolean(opts.fromRemote);
+      const next = tool === 'whiteboard' || tool === 'cobrowser' ? tool : null;
+      if (state.activeTool === next && !opts.force) return;
+      state.activeTool = next;
+
+      const panel = $('sharedToolPanel');
+      const frame = $('sharedToolFrame');
+      const stage = $('videoStage');
+      const closeBtn = $('sharedToolCloseBtn');
+      const badge = $('sharedToolBadge');
+
+      if (!next) {
+        panel.classList.add('hidden');
+        frame.src = 'about:blank';
+        stage.className = 'flex-1 min-w-0 min-h-0 relative grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch justify-center';
+        applyLayout(state.layout);
+        $('wbToggleLabel').textContent = 'Whiteboard';
+        $('cbToggleLabel').textContent = 'CoBrowser';
+        $('openWbQuickBtn').classList.remove('ring-2', 'ring-sky-400');
+        $('openCbQuickBtn').classList.remove('ring-2', 'ring-purple-400');
+        if (!fromRemote && state.role === 'teacher' && opts.prevTool === 'cobrowser') {
+          sendData({ type: 'TOOL_SYNC', tool: 'cobrowser', open: false });
+          emitParent('MEET_COBROWSER_STATE', { open: false });
+        } else if (!fromRemote && state.role === 'teacher' && opts.prevTool === 'whiteboard') {
+          sendData({ type: 'TOOL_SYNC', tool: 'whiteboard', open: false });
+        }
+        return;
+      }
+
+      // Open shared tool side-by-side with live video strip!
+      const isCb = next === 'cobrowser';
+      panel.classList.remove('hidden');
+      $('sharedToolIcon').textContent = isCb ? '🌐' : '🎨';
+      $('sharedToolTitle').textContent = isCb ? 'CoBrowser Live (Games, Tabs & Screen)' : 'Live Whiteboard (1-on-1)';
+      badge.textContent = isCb ? (state.role === 'teacher' ? 'Teacher Controls' : 'Shared by Teacher') : 'Synced Live';
+      badge.className = isCb
+        ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 whitespace-nowrap'
+        : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 whitespace-nowrap';
+      // Only teacher can close CoBrowser (closing on teacher closes on student too!)
+      closeBtn.classList.toggle('hidden', isCb && state.role !== 'teacher');
+      closeBtn.textContent = isCb ? 'Close CoBrowser' : 'Close';
+
+      stage.className = 'w-full lg:w-64 shrink-0 h-36 lg:h-full grid grid-cols-2 lg:grid-cols-1 gap-2 items-stretch';
+      $('remoteTile').className = 'video-tile w-full h-full min-h-[120px] flex items-center justify-center';
+      $('localTile').className = 'video-tile w-full h-full min-h-[120px] flex items-center justify-center';
+
+      frame.src = getSharedToolUrl(next);
+      $('wbToggleLabel').textContent = next === 'whiteboard' ? 'Hide Board' : 'Whiteboard';
+      $('cbToggleLabel').textContent = isCb ? 'Close CoBrowser' : 'CoBrowser';
+      $('openWbQuickBtn').classList.toggle('ring-2', next === 'whiteboard');
+      $('openWbQuickBtn').classList.toggle('ring-sky-400', next === 'whiteboard');
+      $('openCbQuickBtn').classList.toggle('ring-2', isCb);
+      $('openCbQuickBtn').classList.toggle('ring-purple-400', isCb);
+
+      if (!fromRemote && state.role === 'teacher') {
+        sendData({ type: 'TOOL_SYNC', tool: next, open: true });
+        if (isCb) emitParent('MEET_COBROWSER_STATE', { open: true });
+      }
+      lucide.createIcons();
+    }
+
+    function toggleFullscreenEl(target) {
+      try {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else if (target?.requestFullscreen) {
+          target.requestFullscreen().catch(() => {});
+        }
+      } catch {}
     }
 
     function renderBgPickers() {
@@ -899,6 +1023,7 @@
       peer.on('connection', (conn) => attachDataConn(conn));
 
       peer.on('call', (call) => {
+        if (mediaCall && mediaCall !== call) { try { mediaCall.close(); } catch {} }
         mediaCall = call;
         call.answer(outgoingStream || new MediaStream());
         attachMediaCall(call);
@@ -907,10 +1032,22 @@
       peer.on('error', (err) => {
         if (err.type === 'unavailable-id') {
           try { peer.destroy(); } catch {}
-          peer = new Peer(`mpmeet-v1-${state.room}-${state.uid}-${Math.random().toString(36).slice(2, 5)}`);
+          peer = new Peer(`mpmeet-v1-${state.room}-${state.uid}-${Math.random().toString(36).slice(2, 5)}`, {
+            config: {
+              iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+              ]
+            }
+          });
           peer.on('open', () => { if (state.role !== 'teacher') connectToTeacherHost(); });
           peer.on('connection', (conn) => attachDataConn(conn));
-          peer.on('call', (call) => { mediaCall = call; call.answer(outgoingStream || new MediaStream()); attachMediaCall(call); });
+          peer.on('call', (call) => {
+            if (mediaCall && mediaCall !== call) { try { mediaCall.close(); } catch {} }
+            mediaCall = call;
+            call.answer(outgoingStream || new MediaStream());
+            attachMediaCall(call);
+          });
         } else if (err.type === 'peer-unavailable') {
           setCallConn('waiting', state.role === 'teacher' ? 'Waiting for student…' : 'Waiting for teacher to start…');
           scheduleRetry();
@@ -919,37 +1056,46 @@
     }
 
     function connectToTeacherHost() {
-      if (!peer || peer.destroyed || dataConn?.open) return;
-      const conn = peer.connect(hostPeerId, { reliable: true });
-      attachDataConn(conn);
-      try {
-        const call = peer.call(hostPeerId, outgoingStream || new MediaStream());
-        if (call) { mediaCall = call; attachMediaCall(call); }
-      } catch {}
+      if (!peer || peer.destroyed || !state.inCall) return;
+      if (!dataConn || !dataConn.open) {
+        const conn = peer.connect(hostPeerId, { reliable: true });
+        attachDataConn(conn);
+      }
+      if (!mediaCall || !mediaCall.open) {
+        try {
+          const call = peer.call(hostPeerId, outgoingStream || new MediaStream());
+          if (call) { mediaCall = call; attachMediaCall(call); }
+        } catch {}
+      }
     }
 
     function scheduleRetry() {
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(() => {
-        if (state.inCall && state.role !== 'teacher' && (!dataConn || !dataConn.open)) {
+        if (state.inCall && state.role !== 'teacher' && (!dataConn || !dataConn.open || !remoteStream)) {
           connectToTeacherHost();
         }
-      }, 3500);
+      }, 2000);
     }
 
     function attachDataConn(conn) {
+      if (dataConn && dataConn !== conn) { try { dataConn.close(); } catch {} }
       dataConn = conn;
       conn.on('open', () => {
         setCallConn('live', 'Connected live');
         sendData({ type: 'HELLO', name: state.name, role: state.role, muted: !state.micOn, handRaised: state.handRaised, screen: state.screenOn });
-        if (state.role === 'teacher' && (!mediaCall || !mediaCall.open) && peer) {
+        // Single-caller rule: student initiates the WebRTC media call (eliminates dual-call glare!)
+        if (state.role !== 'teacher' && (!mediaCall || !mediaCall.open) && !remoteStream && peer) {
           try {
-            const call = peer.call(conn.peer, outgoingStream || new MediaStream());
+            const call = peer.call(hostPeerId, outgoingStream || new MediaStream());
             if (call) { mediaCall = call; attachMediaCall(call); }
           } catch {}
         }
       });
       conn.on('data', (msg) => handleSignal(msg));
+      conn.on('error', () => {
+        if (state.inCall && state.role !== 'teacher') scheduleRetry();
+      });
       conn.on('close', () => {
         setRemoteDisconnected();
         if (state.inCall && state.role !== 'teacher') scheduleRetry();
@@ -959,9 +1105,14 @@
     function attachMediaCall(call) {
       call.on('stream', (stream) => {
         remoteStream = stream;
-        $('remoteVideo').srcObject = stream;
+        const rv = $('remoteVideo');
+        rv.srcObject = stream;
+        rv.play().catch(() => {});
         $('remotePlaceholder').classList.add('hidden');
         setCallConn('live', `${state.remoteName} connected`);
+      });
+      call.on('error', () => {
+        if (state.inCall && state.role !== 'teacher') scheduleRetry();
       });
       call.on('close', () => setRemoteDisconnected());
     }
@@ -989,6 +1140,27 @@
         state.remoteScreen = Boolean(msg.screen);
         syncRemoteUI();
         setCallConn('live', `${state.remoteName} connected`);
+        // If teacher already has CoBrowser or Whiteboard open when student joins, sync student automatically!
+        if (state.role === 'teacher' && state.activeTool) {
+          sendData({ type: 'TOOL_SYNC', tool: state.activeTool, open: true });
+        }
+      } else if (msg.type === 'TOOL_SYNC') {
+        if (msg.tool === 'cobrowser') {
+          if (msg.open) {
+            setSharedTool('cobrowser', { fromRemote: true, force: false });
+            toast('Teacher opened CoBrowser Live');
+          } else if (state.activeTool === 'cobrowser') {
+            setSharedTool(null, { fromRemote: true });
+            toast('Teacher closed CoBrowser');
+          }
+        } else if (msg.tool === 'whiteboard') {
+          if (msg.open && state.activeTool !== 'whiteboard') {
+            setSharedTool('whiteboard', { fromRemote: true });
+            toast('Teacher opened Live Whiteboard');
+          } else if (!msg.open && state.activeTool === 'whiteboard') {
+            setSharedTool(null, { fromRemote: true });
+          }
+        }
       } else if (msg.type === 'MEDIA_STATE') {
         state.remoteMuted = Boolean(msg.muted);
         state.remoteHandRaised = Boolean(msg.handRaised);
@@ -1111,8 +1283,13 @@
 
     function leaveSession(broadcastEnd = true) {
       if (broadcastEnd && state.role === 'teacher') {
+        if (state.activeTool === 'cobrowser') {
+          sendData({ type: 'TOOL_SYNC', tool: 'cobrowser', open: false });
+          emitParent('MEET_COBROWSER_STATE', { open: false });
+        }
         sendData({ type: 'END_CALL' });
       }
+      if (state.activeTool) setSharedTool(null, { fromRemote: true });
       state.inCall = false;
       clearInterval(callTimerInterval);
       stopScreenShare();
@@ -1181,8 +1358,26 @@
       appendChat(state.name, text, true);
       sendData({ type: 'CHAT', sender: state.name, text });
     };
-    $('layoutBtn').onclick = () => applyLayout(state.layout === 'grid' ? 'spotlight' : 'grid');
-    $('openWbQuickBtn').onclick = () => emitParent('MEET_OPEN_WHITEBOARD');
+    $('layoutBtn').onclick = () => {
+      if (state.activeTool) setSharedTool(null, { prevTool: state.activeTool });
+      applyLayout(state.layout === 'grid' ? 'spotlight' : 'grid');
+    };
+    $('openWbQuickBtn').onclick = () => {
+      const prev = state.activeTool;
+      setSharedTool(prev === 'whiteboard' ? null : 'whiteboard', { prevTool: prev });
+    };
+    $('openCbQuickBtn').onclick = () => {
+      if (state.role !== 'teacher') return;
+      const prev = state.activeTool;
+      setSharedTool(prev === 'cobrowser' ? null : 'cobrowser', { prevTool: prev });
+    };
+    $('sharedToolCloseBtn').onclick = () => {
+      const prev = state.activeTool;
+      if (prev === 'cobrowser' && state.role !== 'teacher') return;
+      setSharedTool(null, { prevTool: prev });
+    };
+    $('fullscreenBtn').onclick = () => toggleFullscreenEl($('callView'));
+    $('sharedToolFsBtn').onclick = () => toggleFullscreenEl($('sharedToolPanel'));
     $('leaveBtn').onclick = () => leaveSession(true);
 
     $('settingsBtn').onclick = () => $('settingsModal').classList.remove('hidden');
