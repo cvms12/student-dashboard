@@ -876,6 +876,12 @@
             }
           }
         }
+        const prevC = isStudentCoBrowserOpen();
+        const [resC, resT] = await Promise.all([hub.getCoBrowserState(), hub.getTimetable()]);
+        if (resT.ok) {
+          if (!dashboardData.sharedState.timetable) dashboardData.sharedState.timetable = {};
+          dashboardData.sharedState.timetable.config = resT.timetable || null;
+        }
         if (activeView === 'home') {
           const jb = document.getElementById('homeJoinSessionBtn');
           if (jb) {
@@ -884,8 +890,6 @@
             jb.textContent = green ? '● Join Session' : 'Join Session';
           }
         }
-        const prevC = isStudentCoBrowserOpen();
-        const resC = await hub.getCoBrowserState();
         if (resC.ok) {
           if (!dashboardData.sharedState.cobrowser) dashboardData.sharedState.cobrowser = {};
           dashboardData.sharedState.cobrowser.session = resC.value || null;
@@ -2102,6 +2106,10 @@
         if (msg.type === 'TIMETABLE_OPEN_MEET') {
           if (hub.isTeacher() && ttStudentId) openStudentMeet(ttStudentId);
           else navigate('meet');
+        } else if (msg.type === 'TIMETABLE_UPDATED' && msg.timetable && !hub.isTeacher() && dashboardData) {
+          if (!dashboardData.sharedState) dashboardData.sharedState = {};
+          if (!dashboardData.sharedState.timetable) dashboardData.sharedState.timetable = {};
+          dashboardData.sharedState.timetable.config = msg.timetable;
         }
         return;
       }

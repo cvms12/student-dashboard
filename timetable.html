@@ -510,7 +510,10 @@
       ttConfig.schedule.push({ date, start, end, title });
       $('edSpecTitle').value = '';
       const res = await hub.teacherSaveTimetable(targetStudent.id, ttConfig);
-      if (res.ok) hub.showToast('Specific date session added & saved!');
+      if (res.ok) {
+        hub.showToast('Specific date session added & saved!');
+        if (isEmbedded) window.parent.postMessage({ type: 'TIMETABLE_UPDATED', timetable: ttConfig }, location.origin);
+      }
       renderAll();
     };
     function renderLoopRequests() {
@@ -570,6 +573,9 @@
       if (idx >= 0 && res.request) loopRequests[idx] = res.request;
       if (res.timetable) ttConfig = { ...ttConfig, ...res.timetable };
       hub.showToast(status === 'approved' ? 'Approved & added to Time-Table!' : 'Loop request declined.');
+      if (status === 'approved' && isEmbedded) {
+        window.parent.postMessage({ type: 'TIMETABLE_UPDATED', timetable: ttConfig }, location.origin);
+      }
       renderAll();
     };
 
@@ -605,6 +611,7 @@
       const res = await hub.teacherSaveTimetable(targetStudent.id, ttConfig);
       if (!res.ok) return hub.showToast(res.error || 'Could not save Time-Table.');
       hub.showToast('Time-Table saved & synced!');
+      if (isEmbedded) window.parent.postMessage({ type: 'TIMETABLE_UPDATED', timetable: ttConfig }, location.origin);
       renderAll();
     };
 
