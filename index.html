@@ -546,10 +546,10 @@
       const updated = Number(ses.updatedAt || 0);
       return updated > 0 && Date.now() - updated < 15 * 60 * 1000;
     };
-    const isWithinUpcomingSessionWindow = () => {
+    const getHomeUpcomingClasses24h = () => {
       const cfg = dashboardData?.sharedState?.timetable?.config;
       const schedule = cfg?.schedule;
-      if (!Array.isArray(schedule) || !schedule.length) return false;
+      if (!Array.isArray(schedule) || !schedule.length) return [];
       const tz = cfg.timezone || 'Asia/Kolkata';
       const pad2 = (n) => String(n).padStart(2, '0');
       const toUtc = (dateStr, timeStr) => {
@@ -569,8 +569,11 @@
         return guess;
       };
       const nowMs = Date.now();
+      const horizonMs = nowMs + 24 * 3600 * 1000;
       const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      for (let off = -1; off <= 1; off++) {
+      const results = [];
+      const seen = new Set();
+      for (let off = -1; off <= 2; off++) {
         const dt = new Date(nowMs + off * 86400000);
         const dStr = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
         const dayName = weekdays[dt.getDay()];
@@ -579,12 +582,53 @@
           if (!matches) continue;
           const startMs = toUtc(dStr, s.start);
           const endMs = toUtc(dStr, s.end || s.start);
-          if (nowMs >= startMs - 10 * 60 * 1000 && nowMs <= endMs) return true;
+          const key = `${dStr}_${s.start}_${s.title || ''}`;
+          if (seen.has(key)) continue;
+          if (endMs >= nowMs && startMs <= horizonMs) {
+            seen.add(key);
+            results.push({
+              ...s,
+              date: dStr,
+              tz,
+              startMs,
+              endMs,
+              isActive: nowMs >= startMs - 10 * 60 * 1000 && nowMs <= endMs
+            });
+          }
         }
       }
-      return false;
+      return results.sort((a, b) => a.startMs - b.startMs);
     };
+    const isWithinUpcomingSessionWindow = () => getHomeUpcomingClasses24h().some((c) => c.isActive);
     const isSessionJoinGreen = () => isStudentMeetLive() || isWithinUpcomingSessionWindow();
+
+    function renderHomeUpcomingClassesHtml() {
+      const list = getHomeUpcomingClasses24h();
+      if (!list.length) {
+        return `<div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-4 text-center text-xs text-slate-400">No classes scheduled in the next 24 hours. <button onclick="navigate('timetable')" class="text-blue-600 dark:text-blue-400 font-bold hover:underline ml-1">View Time-Table →</button></div>`;
+      }
+      const nowMs = Date.now();
+      return list.map((c) => {
+        const diffMin = Math.max(0, Math.ceil((c.startMs - nowMs) / 60000));
+        const statusText = c.isActive
+          ? (nowMs >= c.startMs ? 'In Progress' : 'Opens in <10m')
+          : `Starts in ${diffMin >= 60 ? `${Math.floor(diffMin / 60)}h ${diffMin % 60}m` : `${diffMin}m`}`;
+        const btnHtml = c.isActive
+          ? `<button onclick="navigate('meet')" class="shrink-0 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm ring-2 ring-emerald-500/25 transition">● Join Now →</button>`
+          : `<button type="button" disabled title="Active 10 minutes before session time" class="shrink-0 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold cursor-not-allowed">Join Now</button>`;
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-slate-900 dark:text-white truncate">${esc(c.title || 'Mathematics Class')}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${c.isActive ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${statusText}</span>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(c.date)} · ${esc(c.start || '')} – ${esc(c.end || '')} (${esc(c.tz)})</div>
+            </div>
+            ${btnHtml}
+          </div>`;
+      }).join('');
+    }
     const isStudentCoBrowserOpen = () => {
       const ses = dashboardData?.sharedState?.cobrowser?.session;
       return Boolean(ses && ses.open === true);
@@ -891,6 +935,8 @@
             jb.className = `text-[11px] font-bold px-3 py-1.5 rounded-lg ${green ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition`;
             jb.textContent = green ? '● Join Session' : 'Join Session';
           }
+          const tc = document.getElementById('homeUpcomingClassesList');
+          if (tc) tc.innerHTML = renderHomeUpcomingClassesHtml();
         }
         if (resC.ok) {
           if (!dashboardData.sharedState.cobrowser) dashboardData.sharedState.cobrowser = {};
@@ -1033,6 +1079,20 @@
                 <div class="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums">${avg}%</div>
               </div>
               <div class="text-[9px] font-semibold tracking-wider uppercase text-blue-100 text-center mt-1 leading-tight">Average<br/>Accuracy</div>
+            </div>
+          </section>
+
+          <!-- Upcoming Classes (Next 24 Hours from Time-Table; Join Now active 10 min before) -->
+          <section class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">📅 Upcoming Classes <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300">Next 24 Hours</span></h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Synced from your Time-Table • Join Now activates 10 minutes before session time.</p>
+              </div>
+              <button onclick="navigate('timetable')" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0">Time-Table →</button>
+            </div>
+            <div id="homeUpcomingClassesList" class="space-y-2.5">
+              ${renderHomeUpcomingClassesHtml()}
             </div>
           </section>
 
