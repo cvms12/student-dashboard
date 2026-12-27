@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <script src="./sdk/platform-sdk.js?v=20261223c"></script>
+  <script src="./sdk/platform-sdk.js?v=20261227a"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
@@ -369,6 +369,13 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
                 CoBrowser Live
               </button>
+              <button data-nav="whiteboard" onclick="navigate('whiteboard')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
+                <span class="flex items-center gap-3">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                  Live Whiteboard
+                </span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">1:1</span>
+              </button>
             </div>
           </div>
 
@@ -493,13 +500,21 @@
     let classDropSyncStatus = null;
     let classDropFilesState = { loaded: false, loading: false, files: [], error: '', filter: 'all' };
     let pendingUploadFiles = [];
+    let whiteboardStudentId = '';
+    let whiteboardSearch = '';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const getWhiteboardRoom = (studentId) =>
+      `mp-${String(studentId || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
 
     function applyTheme(dark) { document.documentElement.classList.toggle('dark', dark); }
     function toggleTheme() {
       const next = !document.documentElement.classList.contains('dark');
       localStorage.setItem('cvms12_hub_theme', next ? 'dark' : 'light');
       applyTheme(next);
+      const wbFrame = document.getElementById('eduboardFrame');
+      if (wbFrame?.contentWindow) {
+        wbFrame.contentWindow.postMessage({ type: 'WHITEBOARD_SET_THEME', theme: next ? 'dark' : 'light' }, location.origin);
+      }
     }
     applyTheme(localStorage.getItem('cvms12_hub_theme') === 'dark');
 
@@ -767,7 +782,7 @@
           setSyncStatus(false, err.message || 'Teacher sync error');
         }
       }
-      if (activeView && dashboardData) renderCurrentView();
+      if (activeView && dashboardData && activeView !== 'whiteboard') renderCurrentView();
     }
 
     function updateSidebarBadges() {
@@ -1460,7 +1475,7 @@
             <h3 class="text-sm font-bold mb-3">Student Progress &amp; Rewards Ledger</h3>
             <table class="w-full text-xs text-left">
               <thead><tr class="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-400">
-                <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">Roll No</th><th class="py-2 pr-3">Grade</th><th class="py-2 pr-3">Drive Folder</th><th class="py-2 pr-3">Subs</th><th class="py-2 pr-3">Avg %</th><th class="py-2 pr-3">XP</th><th class="py-2 pr-3">Earned</th><th class="py-2">Redeemed</th>
+                <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">Roll No</th><th class="py-2 pr-3">Grade</th><th class="py-2 pr-3">Drive Folder</th><th class="py-2 pr-3">Subs</th><th class="py-2 pr-3">Avg %</th><th class="py-2 pr-3">XP</th><th class="py-2 pr-3">Earned</th><th class="py-2 pr-3">Redeemed</th><th class="py-2">Board</th>
               </tr></thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${students.length ? students.map((st) => `
@@ -1473,13 +1488,156 @@
                     <td class="py-2.5 pr-3 font-bold text-blue-600 tabular-nums">${st.avg_percentage}%</td>
                     <td class="py-2.5 pr-3 tabular-nums">${esc(st.monthly_xp_formatted ?? st.total_xp ?? 0)}</td>
                     <td class="py-2.5 pr-3 font-bold text-emerald-600 tabular-nums">${bothText(st.earned_this_month)}</td>
-                    <td class="py-2.5 text-amber-600 tabular-nums">${bothText(st.redeemed_this_month)}</td>
-                  </tr>`).join('') : `<tr><td colspan="9" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
+                    <td class="py-2.5 pr-3 text-amber-600 tabular-nums">${bothText(st.redeemed_this_month)}</td>
+                    <td class="py-2.5"><button onclick="openStudentWhiteboard('${esc(st.student_id)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 whitespace-nowrap">Board →</button></td>
+                  </tr>`).join('') : `<tr><td colspan="10" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
               </tbody>
             </table>
           </div>
         </div>`;
     }
+
+    function renderWhiteboardView() {
+      const u = hub.getUser() || {};
+      const isT = hub.isTeacher();
+      const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      const students = isT ? (teacherData?.students || []) : [];
+
+      if (isT) {
+        if (!students.length) {
+          return `
+            <div class="view-fade bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center space-y-2 shadow-xs">
+              <div class="text-3xl">🎨</div>
+              <h3 class="text-base font-bold">No Registered Students Yet</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Once students register in Student's Mathipie, each student will automatically get their own private 1-on-1 Live Whiteboard room here.</p>
+            </div>`;
+        }
+        if (!whiteboardStudentId || !students.some((s) => s.student_id === whiteboardStudentId)) {
+          whiteboardStudentId = students[0].student_id;
+        }
+      }
+
+      const activeStudent = isT ? students.find((s) => s.student_id === whiteboardStudentId) : null;
+      const targetStudentId = isT ? activeStudent.student_id : u.id;
+      const room = getWhiteboardRoom(targetStudentId);
+      const roomLabel = isT ? `${activeStudent.full_name}` : `${u.fullName || 'Student'} ↔ Teacher`;
+      const wbUrl = new URL('./eduboard.html', location.href);
+      wbUrl.searchParams.set('room', room);
+      wbUrl.searchParams.set('roomLabel', roomLabel);
+      wbUrl.searchParams.set('role', isT ? 'teacher' : 'student');
+      wbUrl.searchParams.set('name', u.fullName || (isT ? 'Teacher' : 'Student'));
+      wbUrl.searchParams.set('uid', u.id || 'u_local');
+      wbUrl.searchParams.set('theme', theme);
+
+      const q = whiteboardSearch.trim().toLowerCase();
+      const filteredStudents = isT
+        ? students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q))
+        : [];
+
+      return `
+        <div class="view-fade space-y-3">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-300 flex items-center justify-center text-lg shrink-0">🎨</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 dark:text-white truncate">
+                  ${isT ? `1-on-1 Room with ${esc(activeStudent.full_name)} ${activeStudent.roll_no ? `(${esc(activeStudent.roll_no)})` : ''}` : 'Your Private 1-on-1 Board with Teacher'}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                  Real-time synced &amp; auto-saved • Only you and ${isT ? 'this student' : 'your teacher'} share this room
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${isT ? `
+                <input id="wbStudentSearch" type="text" value="${esc(whiteboardSearch)}" oninput="filterWhiteboardStudents(this.value)" placeholder="Filter student…" class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                <select id="wbStudentSelect" onchange="selectWhiteboardStudent(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                  ${(filteredStudents.length ? filteredStudents : students).map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === whiteboardStudentId ? 'selected' : ''}>${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('')}
+                </select>
+              ` : ''}
+              <a href="${esc(wbUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition whitespace-nowrap">Open Full Screen ↗</a>
+            </div>
+          </div>
+
+          <div class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900" style="height: calc(100vh - 220px); min-height: 540px;">
+            <iframe
+              id="eduboardFrame"
+              src="${esc(wbUrl.toString())}"
+              class="w-full h-full border-0 block"
+              title="EduBoard Live Whiteboard"
+              allow="clipboard-read; clipboard-write"
+            ></iframe>
+          </div>
+        </div>`;
+    }
+
+    function selectWhiteboardStudent(studentId) {
+      whiteboardStudentId = studentId;
+      renderCurrentView();
+    }
+
+    function filterWhiteboardStudents(val) {
+      whiteboardSearch = val;
+      const sel = document.getElementById('wbStudentSelect');
+      if (!sel || !teacherData?.students) return;
+      const q = val.trim().toLowerCase();
+      const filtered = teacherData.students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q));
+      const list = filtered.length ? filtered : teacherData.students;
+      sel.innerHTML = list.map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === whiteboardStudentId ? 'selected' : ''}>${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('');
+    }
+
+    function openStudentWhiteboard(studentId) {
+      whiteboardStudentId = studentId;
+      navigate('whiteboard');
+    }
+
+    async function loadWhiteboardSnapshotIntoFrame(roomFromFrame) {
+      const frame = document.getElementById('eduboardFrame');
+      if (!frame?.contentWindow || !hub.isAuthenticated()) return;
+      const isT = hub.isTeacher();
+      const targetStudentId = isT ? whiteboardStudentId : hub.getUser()?.id;
+      if (!targetStudentId || getWhiteboardRoom(targetStudentId) !== roomFromFrame) return;
+      try {
+        const res = isT
+          ? await hub.teacherGetWhiteboard(targetStudentId)
+          : await hub.getWhiteboardState();
+        if (res.ok && res.value) {
+          frame.contentWindow.postMessage({ type: 'WHITEBOARD_LOAD_SNAPSHOT', snapshot: res.value }, location.origin);
+        } else {
+          frame.contentWindow.postMessage({ type: 'WHITEBOARD_SAVE_STATUS', ok: true }, location.origin);
+        }
+      } catch {
+        frame.contentWindow.postMessage({ type: 'WHITEBOARD_SAVE_STATUS', ok: false }, location.origin);
+      }
+    }
+
+    window.addEventListener('message', async (event) => {
+      if (event.origin !== location.origin) return;
+      const frame = document.getElementById('eduboardFrame');
+      if (!frame || event.source !== frame.contentWindow) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'WHITEBOARD_READY') {
+        loadWhiteboardSnapshotIntoFrame(msg.room);
+      } else if (msg.type === 'WHITEBOARD_STATE_CHANGED' && msg.snapshot) {
+        const isT = hub.isTeacher();
+        const targetStudentId = isT ? whiteboardStudentId : hub.getUser()?.id;
+        if (!targetStudentId || getWhiteboardRoom(targetStudentId) !== msg.room) return;
+        try {
+          const res = isT
+            ? await hub.teacherSaveWhiteboard(targetStudentId, msg.snapshot)
+            : await hub.saveWhiteboardState(msg.snapshot);
+          frame.contentWindow.postMessage(
+            { type: 'WHITEBOARD_SAVE_STATUS', ok: Boolean(res.ok), tooLarge: Boolean(res.tooLarge) },
+            location.origin
+          );
+        } catch {
+          frame.contentWindow.postMessage({ type: 'WHITEBOARD_SAVE_STATUS', ok: false }, location.origin);
+        }
+      }
+    });
 
     const VIEW_META = {
       home: { title: 'Hub Overview', sub: 'Start your day with a fresh math lesson! ☀️', render: renderHomeView },
@@ -1488,6 +1646,7 @@
       xp: { title: 'Total XP Earned', sub: 'Doubling XP (max 5 levels/day) • Resets 1st of month', render: renderXpView },
       library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (no XP/MPC)', render: renderLibraryView },
       cobrowser: { title: 'CoBrowser Live', sub: 'Shared live workspace & whiteboard (no XP/MPC)', render: renderCoBrowserView },
+      whiteboard: { title: 'Live Whiteboard', sub: 'Private 1-on-1 real-time board synced with your login (auto-saved)', render: renderWhiteboardView },
       reports: { title: 'Reports & Focus', sub: 'Cross-app accuracy & weak-topic recommendations', render: renderReportsView },
       account: { title: 'My Account', sub: 'Profile & reward rule summary', render: renderAccountView },
       teacher: { title: 'Teacher Console', sub: 'Class reports, assignments & reward approvals', render: renderTeacherView }

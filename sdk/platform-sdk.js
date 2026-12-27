@@ -439,6 +439,15 @@
       return res;
     },
 
+    // Per-student 1-on-1 EduBoard Whiteboard persistence (silent — does not trigger full dashboard re-render)
+    getWhiteboardState: () => apiFetch('/api/state/eduboard/board'),
+    saveWhiteboardState: (value) =>
+      apiFetch('/api/state/eduboard/board', { method: 'PUT', body: { value, appId: 'eduboard' } }),
+    teacherGetWhiteboard: (studentId) =>
+      apiFetch(`/api/teacher/whiteboard/${encodeURIComponent(studentId)}`),
+    teacherSaveWhiteboard: (studentId, value) =>
+      apiFetch(`/api/teacher/whiteboard/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
+
     // ClassDrop Native Integration (Auto Drive Folder, Files, Download, Upload)
     ensureClassDropSession: () => apiFetch('/api/classdrop/session', { method: 'POST' }),
     listClassDropFiles: (payload = {}) => apiFetch('/api/classdrop/files', { method: 'POST', body: payload }),
