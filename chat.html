@@ -792,6 +792,9 @@
       try {
         const me = await api('/api/auth/me');
         currentUser = me.user;
+        if (currentUser?.role === 'admin') {
+          chatPerms = { isMainAdmin: true, canDeleteSelf: true, canDeleteBoth: true };
+        }
         if (!isTeacherRole()) {
           activeStudentId = currentUser.id;
           activeStudentName = currentUser.full_name || '';
