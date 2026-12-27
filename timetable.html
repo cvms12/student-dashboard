@@ -313,7 +313,7 @@
     });
 
     function getDisplayTz() {
-      return localStorage.getItem('cvms12_user_timezone') || ttConfig.timezone || 'Asia/Kolkata';
+      return params.get('tz') || localStorage.getItem('cvms12_user_timezone') || ttConfig.timezone || 'Asia/Kolkata';
     }
     function formatInDisplayTz(s) {
       const tz = getDisplayTz();
@@ -455,7 +455,10 @@
       const first = new Date(y, m, 1), start = (first.getDay() + 6) % 7;
       const total = new Date(y, m + 1, 0).getDate(), prevTotal = new Date(y, m, 0).getDate();
       const classMap = {};
-      getMonthOccurrences().forEach((s) => { (classMap[s.date] = classMap[s.date] || []).push(s); });
+      getMonthOccurrences().forEach((s) => {
+        const d = formatInDisplayTz(s);
+        (classMap[d.date] = classMap[d.date] || []).push(s);
+      });
       const today = dateKey(new Date());
 
       let out = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div class="text-center text-[10px] font-bold text-slate-400 py-1.5">${d}</div>`).join('');
@@ -484,12 +487,15 @@
     }
 
     function showCalendarMessage(key) {
-      const classes = getMonthOccurrences().filter((s) => s.date === key);
+      const classes = getMonthOccurrences().filter((s) => formatInDisplayTz(s).date === key);
       if (!classes.length) { $('calendarMessage').textContent = 'No class scheduled on this date.'; return; }
       if (classes.every((s) => getClassStatus(s) === 'elapsed')) {
         $('calendarMessage').innerHTML = '<strong class="text-emerald-600">Class is over.</strong>'; return;
       }
-      $('calendarMessage').innerHTML = classes.map((s) => `<div class="mb-1"><strong>${safe(s.title || 'Mathematics Class')}</strong><br>${safe(s.start)} – ${safe(s.end)} (${safe(ttConfig.timezone || 'IST')})</div>`).join('');
+      $('calendarMessage').innerHTML = classes.map((s) => {
+        const d = formatInDisplayTz(s);
+        return `<div class="mb-1"><strong>${safe(s.title || 'Mathematics Class')}</strong><br>${safe(d.start)} – ${safe(d.end)} (${safe(d.tz)})</div>`;
+      }).join('');
     }
 
     function renderAvailability() {

@@ -2309,7 +2309,9 @@
 
       const activeStudent = isT ? students.find((s) => s.student_id === ttStudentId) : null;
       const ttUrl = new URL('./timetable.html', location.href);
+      ttUrl.searchParams.set('v', '20261227b');
       ttUrl.searchParams.set('theme', theme);
+      ttUrl.searchParams.set('tz', getSelectedTimezone());
       if (focusLoop) ttUrl.searchParams.set('section', 'loop');
       if (isT && activeStudent) ttUrl.searchParams.set('studentId', activeStudent.student_id);
 
