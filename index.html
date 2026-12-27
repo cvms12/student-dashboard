@@ -1674,7 +1674,7 @@
       const targetStudentName = isT ? (activeStudent.full_name || 'Student') : (u.fullName || 'Student');
       const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
       const token = encodeURIComponent(hub.getSession()?.token || '');
-      const chatUrl = `./chat.html?v=20261227c&studentId=${encodeURIComponent(targetStudentId)}&studentName=${encodeURIComponent(targetStudentName)}&theme=${theme}#token=${token}`;
+      const chatUrl = `./chat.html?v=20261227d&studentId=${encodeURIComponent(targetStudentId)}&studentName=${encodeURIComponent(targetStudentName)}&theme=${theme}#token=${token}`;
 
       const q = chatSearch.trim().toLowerCase();
       const filtered = isT

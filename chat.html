@@ -91,6 +91,10 @@
 
   <!-- Shared file input (accessible from both Chat and Files tabs) -->
   <input id="fileInput" type="file" class="hidden" onchange="handleFileSelected(event)" />
+  <div id="uploadStatusBanner" class="hidden shrink-0 px-4 py-2 text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-200 border-b border-blue-200 dark:border-blue-800 flex items-center justify-between gap-2">
+    <span id="uploadStatusText"></span>
+    <button type="button" onclick="document.getElementById('uploadStatusBanner').classList.add('hidden')" class="text-[11px] opacity-70 hover:opacity-100">✕</button>
+  </div>
 
   <!-- CHAT TAB -->
   <main id="chatView" class="flex-1 flex flex-col min-h-0">
@@ -409,20 +413,31 @@
       }
     }
 
+    function setUploadBanner(msg, isError = false) {
+      const b = document.getElementById('uploadStatusBanner');
+      const t = document.getElementById('uploadStatusText');
+      if (!msg) { b.classList.add('hidden'); return; }
+      t.textContent = msg;
+      b.className = isError
+        ? 'shrink-0 px-4 py-2 text-xs font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 border-b border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2'
+        : 'shrink-0 px-4 py-2 text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-200 border-b border-blue-200 dark:border-blue-800 flex items-center justify-between gap-2';
+    }
+
     async function handleFileSelected(e) {
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file) return;
       if (!activeStudentId) {
-        showToast('Please select a student first.');
+        setUploadBanner('Please select a student first.', true);
         return;
       }
       if (file.size > 5 * 1024 * 1024) {
-        showToast('File must be 5 MB or smaller for Interactions.');
+        setUploadBanner(`"${file.name}" is ${formatBytes(file.size)} — max allowed is 5 MB.`, true);
         return;
       }
-      showToast(`Uploading ${file.name}…`);
+      setUploadBanner(`Uploading "${file.name}" (${formatBytes(file.size)})…`, false);
       const reader = new FileReader();
+      reader.onerror = () => setUploadBanner(`Could not read "${file.name}".`, true);
       reader.onload = async () => {
         try {
           const base64 = String(reader.result || '').split(',')[1] || '';
@@ -443,8 +458,10 @@
           if (dataConn && dataConn.open) {
             dataConn.send({ type: 'chat-file', message: data.message, file: data.file });
           }
+          setUploadBanner('', false);
           showToast('File shared!');
         } catch (err) {
+          setUploadBanner(`Upload failed: ${err.message}`, true);
           showToast(err.message);
         }
       };
