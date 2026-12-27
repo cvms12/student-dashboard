@@ -23,6 +23,8 @@
     };
   </script>
   <script src="./sdk/platform-sdk.js?v=20261227h"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
@@ -1420,12 +1422,69 @@
                           <div class="font-semibold truncate">📄 ${esc(f.name)}</div>
                           <div class="text-[10px] text-slate-400 mt-0.5">${f.scope === 'shared' ? 'Shared Doc' : 'My Folder'}${f.month ? ` • ${esc(f.month)}` : ''}</div>
                         </div>
-                        <button type="button" onclick="downloadNativeDoc('${esc(f.id || '')}','${esc(f.name)}')" class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition">Download</button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          ${String(f.name || '').toLowerCase().endsWith('.pdf') ? `<button type="button" onclick="openDrivePdfInStudio('${esc(f.id || '')}','${esc(f.name)}')" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition">✏️ Annotate</button>` : ''}
+                          <button type="button" onclick="downloadNativeDoc('${esc(f.id || '')}','${esc(f.name)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition">Download</button>
+                        </div>
                       </div>`).join('')
                   : `<div class="py-10 px-4 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-slate-400">
                       ${classDropFilesState.error ? `<div class="mb-2 text-amber-600 dark:text-amber-400 font-semibold">${esc(classDropFilesState.error)}</div>` : 'No Drive documents found yet.'}
                       <div>You can still upload and submit work on the left — your teacher will receive it instantly!</div>
                     </div>`}
+              </div>
+            </div>
+          </div>
+
+          <!-- PDF Annotation Studio (View, Annotate & Submit Directly as Homework) -->
+          <div id="pdfStudioPanel" class="hidden bg-white dark:bg-slate-900 border-2 border-sky-300 dark:border-sky-800 rounded-2xl p-4 sm:p-6 shadow-lg space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-sky-950 dark:text-white flex items-center gap-2">✏️ PDF Annotation Studio <span id="studioAssignBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900 text-sky-700 dark:text-sky-200"></span></h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Annotate your worksheet directly and click <b>Submit Annotated PDF Directly</b> to send it for evaluation.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold cursor-pointer">
+                  Open Local PDF <input type="file" accept=".pdf,application/pdf" class="hidden" onchange="loadLocalPdfIntoStudio(event)" />
+                </label>
+                <button type="button" onclick="closePdfStudio()" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 text-xs font-bold hover:bg-rose-100">✕ Close</button>
+              </div>
+            </div>
+
+            <!-- Annotation & Page Toolbar -->
+            <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-sky-200 dark:border-slate-700 text-xs">
+              <button type="button" id="toolPenBtn" onclick="setStudioTool('pen')" class="px-3 py-1.5 rounded-xl font-bold bg-sky-600 text-white border border-sky-600 transition cursor-pointer">Pen</button>
+              <button type="button" id="toolHighlighterBtn" onclick="setStudioTool('highlighter')" class="px-3 py-1.5 rounded-xl font-bold bg-amber-50 text-amber-900 border border-amber-200 transition cursor-pointer">Highlighter</button>
+              <button type="button" id="toolTextBtn" onclick="setStudioTool('text')" class="px-3 py-1.5 rounded-xl font-bold bg-sky-50 text-sky-900 border border-sky-200 transition cursor-pointer">Add Text</button>
+              <button type="button" id="toolEraserBtn" onclick="setStudioTool('eraser')" class="px-3 py-1.5 rounded-xl font-bold bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">Eraser</button>
+              <input type="color" id="inkColorInput" value="#0369a1" title="Ink Color" class="w-8 h-8 rounded-lg border border-sky-200 cursor-pointer bg-white p-0.5" />
+              <button type="button" onclick="studioUndo()" class="px-3 py-1.5 rounded-xl font-bold bg-white dark:bg-slate-900 hover:bg-sky-50 text-sky-900 dark:text-sky-200 border border-sky-200 dark:border-slate-700 transition cursor-pointer">Undo</button>
+              <button type="button" onclick="studioAddBlankPage()" class="px-3 py-1.5 rounded-xl font-bold bg-cyan-100 hover:bg-cyan-200 text-cyan-950 border border-cyan-300 transition cursor-pointer">+ Add Blank Page</button>
+              <div class="ml-auto flex items-center gap-1.5 font-bold text-sky-900 dark:text-sky-200">
+                <button type="button" onclick="studioChangePage(-1)" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-slate-700 hover:bg-sky-200 cursor-pointer">&lt;</button>
+                <span id="pageIndicator" class="px-2 tabular-nums">Page 1 / 1</span>
+                <button type="button" onclick="studioChangePage(1)" class="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-slate-700 hover:bg-sky-200 cursor-pointer">&gt;</button>
+              </div>
+            </div>
+
+            <!-- Text Note Quick Input -->
+            <div id="textNoteBar" class="hidden flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-sky-50 dark:bg-slate-800 border border-sky-200 dark:border-slate-700">
+              <input type="text" id="annotationTextInput" placeholder="Type note, then click anywhere on the PDF page…" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-sky-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs" />
+            </div>
+
+            <!-- Layered PDF Render + Annotation Canvas -->
+            <div class="w-full overflow-auto rounded-2xl bg-slate-200/70 dark:bg-slate-950 p-3 border border-sky-200 dark:border-slate-800 flex justify-center max-h-[68vh]">
+              <div id="pdfPageStage" class="relative shadow-lg bg-white select-none inline-block">
+                <canvas id="pdfRenderCanvas" class="block rounded-lg"></canvas>
+                <canvas id="pdfAnnotCanvas" class="absolute inset-0 w-full h-full rounded-lg cursor-crosshair touch-none"></canvas>
+              </div>
+            </div>
+
+            <!-- Save & Direct Submit Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p id="studioStatusText" class="text-xs font-semibold text-sky-800 dark:text-sky-300"></p>
+              <div class="flex flex-wrap gap-2.5">
+                <button type="button" onclick="saveAnnotatedPdf()" class="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-sky-50 text-sky-950 dark:text-white font-extrabold text-xs border border-sky-300 dark:border-slate-600 shadow-2xs transition cursor-pointer">Save Annotated PDF</button>
+                <button type="button" id="directSubmitAnnotatedBtn" onclick="submitAnnotatedPdfDirectly()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 hover:from-blue-700 hover:to-teal-700 text-white font-extrabold text-xs shadow-md transition cursor-pointer">Submit Annotated PDF Directly →</button>
               </div>
             </div>
           </div>
@@ -1452,9 +1511,10 @@
                     ${a.description ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">${esc(a.description)}</div>` : ''}
                   </div>
                   <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    ${meta.drivePdfUrl ? `<a href="${esc(meta.drivePdfUrl)}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition">📄 ${esc(meta.pdfName || 'Assignment PDF')} ↗</a>` : ''}
+                    ${meta.drivePdfUrl ? `<a href="${esc(meta.drivePdfUrl)}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition">📄 ${esc(meta.pdfName || 'PDF')} ↗</a>` : ''}
                     ${a.app_id === 'mywork-submission'
-                      ? `<button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Upload Above ↑</button>`
+                      ? `<button type="button" onclick="openAssignmentInStudio('${esc(a.id)}','${esc(a.title)}')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition">✏️ View &amp; Annotate</button>
+                         <button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Upload Above ↑</button>`
                       : a.app_id === 'web-homework'
                       ? `${meta.webUrl ? `<a href="${esc(meta.webUrl)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition">Open Link ↗</a>` : ''}
                          <button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Submit for Eval ↑</button>`
@@ -2830,6 +2890,308 @@
         loadAllData(true);
       }
     });
+
+    // ---------- PDF Annotation Studio (ClassDrop View, Annotate & Direct Submit) ----------
+    const pdfStudio = {
+      assignmentId: '',
+      title: 'ClassDrop Worksheet',
+      pdfDoc: null,
+      pages: [],
+      currentIdx: 0,
+      tool: 'pen',
+      drawing: false,
+      activeStroke: null
+    };
+
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    function setStudioStatus(msg) {
+      const el = document.getElementById('studioStatusText');
+      if (el) el.textContent = msg || '';
+    }
+
+    function setStudioTool(tool) {
+      pdfStudio.tool = tool;
+      const map = { pen: 'toolPenBtn', highlighter: 'toolHighlighterBtn', text: 'toolTextBtn', eraser: 'toolEraserBtn' };
+      Object.entries(map).forEach(([k, id]) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.className = k === tool
+          ? 'px-3 py-1.5 rounded-xl font-bold bg-sky-600 text-white border border-sky-600 transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-xl font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer';
+      });
+      const noteBar = document.getElementById('textNoteBar');
+      if (noteBar) noteBar.classList.toggle('hidden', tool !== 'text');
+    }
+
+    function bindStudioCanvasEvents() {
+      const annot = document.getElementById('pdfAnnotCanvas');
+      if (!annot || annot._studioBound) return;
+      annot._studioBound = true;
+      const getPt = (ev) => {
+        const rect = annot.getBoundingClientRect();
+        return {
+          x: (ev.clientX - rect.left) * (annot.width / Math.max(1, rect.width)),
+          y: (ev.clientY - rect.top) * (annot.height / Math.max(1, rect.height))
+        };
+      };
+      annot.addEventListener('pointerdown', (ev) => {
+        const page = pdfStudio.pages[pdfStudio.currentIdx];
+        if (!page) return;
+        const pt = getPt(ev);
+        const color = document.getElementById('inkColorInput')?.value || '#0369a1';
+        if (pdfStudio.tool === 'text') {
+          const txt = (document.getElementById('annotationTextInput')?.value || '').trim();
+          if (!txt) { setStudioStatus('Type your note in the box above first, then click on the page.'); return; }
+          page.strokes.push({ kind: 'text', x: pt.x, y: pt.y, text: txt, color });
+          redrawStudioAnnotations();
+          setStudioStatus('Text note placed.');
+          return;
+        }
+        pdfStudio.drawing = true;
+        annot.setPointerCapture(ev.pointerId);
+        pdfStudio.activeStroke = { kind: pdfStudio.tool, color, points: [pt] };
+        page.strokes.push(pdfStudio.activeStroke);
+        redrawStudioAnnotations();
+      });
+      annot.addEventListener('pointermove', (ev) => {
+        if (!pdfStudio.drawing || !pdfStudio.activeStroke) return;
+        pdfStudio.activeStroke.points.push(getPt(ev));
+        redrawStudioAnnotations();
+      });
+      const stopDraw = () => { pdfStudio.drawing = false; pdfStudio.activeStroke = null; };
+      annot.addEventListener('pointerup', stopDraw);
+      annot.addEventListener('pointercancel', stopDraw);
+    }
+
+    function redrawStudioAnnotations() {
+      const annot = document.getElementById('pdfAnnotCanvas');
+      const page = pdfStudio.pages[pdfStudio.currentIdx];
+      if (!annot || !page) return;
+      const ctx = annot.getContext('2d');
+      ctx.clearRect(0, 0, annot.width, annot.height);
+      for (const st of page.strokes) {
+        if (st.kind === 'text') {
+          ctx.save();
+          ctx.font = 'bold 18px Inter, sans-serif';
+          ctx.fillStyle = st.color || '#0369a1';
+          ctx.fillText(st.text, st.x, st.y);
+          ctx.restore();
+          continue;
+        }
+        if (!st.points || !st.points.length) continue;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (st.kind === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.strokeStyle = 'rgba(0,0,0,1)';
+          ctx.lineWidth = 22;
+        } else if (st.kind === 'highlighter') {
+          ctx.globalAlpha = 0.35;
+          ctx.strokeStyle = st.color || '#f59e0b';
+          ctx.lineWidth = 18;
+        } else {
+          ctx.strokeStyle = st.color || '#0369a1';
+          ctx.lineWidth = 3;
+        }
+        ctx.beginPath();
+        ctx.moveTo(st.points[0].x, st.points[0].y);
+        for (let i = 1; i < st.points.length; i++) ctx.lineTo(st.points[i].x, st.points[i].y);
+        if (st.points.length === 1) ctx.lineTo(st.points[0].x + 0.1, st.points[0].y + 0.1);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    async function renderStudioPage(idx) {
+      const page = pdfStudio.pages[idx];
+      if (!page) return;
+      pdfStudio.currentIdx = idx;
+      const rc = document.getElementById('pdfRenderCanvas');
+      const ac = document.getElementById('pdfAnnotCanvas');
+      const ind = document.getElementById('pageIndicator');
+      if (ind) ind.textContent = `Page ${idx + 1} / ${pdfStudio.pages.length}`;
+      if (!rc || !ac) return;
+      if (page.type === 'pdf' && pdfStudio.pdfDoc) {
+        const p = await pdfStudio.pdfDoc.getPage(page.pdfPageNum);
+        const vp = p.getViewport({ scale: 1.35 });
+        rc.width = vp.width; rc.height = vp.height;
+        ac.width = vp.width; ac.height = vp.height;
+        page.width = vp.width; page.height = vp.height;
+        await p.render({ canvasContext: rc.getContext('2d'), viewport: vp }).promise;
+      } else {
+        const w = page.width || 800, h = page.height || 1040;
+        rc.width = w; rc.height = h; ac.width = w; ac.height = h;
+        const ctx = rc.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+      }
+      bindStudioCanvasEvents();
+      redrawStudioAnnotations();
+    }
+
+    function studioChangePage(delta) {
+      const next = pdfStudio.currentIdx + delta;
+      if (next >= 0 && next < pdfStudio.pages.length) renderStudioPage(next);
+    }
+
+    function studioUndo() {
+      const page = pdfStudio.pages[pdfStudio.currentIdx];
+      if (page && page.strokes.length) { page.strokes.pop(); redrawStudioAnnotations(); }
+    }
+
+    function studioAddBlankPage() {
+      const ref = pdfStudio.pages[pdfStudio.currentIdx] || { width: 800, height: 1040 };
+      pdfStudio.pages.push({ type: 'blank', width: ref.width, height: ref.height, strokes: [] });
+      renderStudioPage(pdfStudio.pages.length - 1);
+      setStudioStatus('Added a blank answer page.');
+    }
+
+    async function loadPdfBytesIntoStudio(bytes, title, assignmentId) {
+      const panel = document.getElementById('pdfStudioPanel');
+      if (panel) { panel.classList.remove('hidden'); panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      pdfStudio.assignmentId = assignmentId || '';
+      pdfStudio.title = title || 'ClassDrop Worksheet';
+      const badge = document.getElementById('studioAssignBadge');
+      if (badge) badge.textContent = pdfStudio.title;
+      setStudioTool('pen');
+      if (!bytes || typeof pdfjsLib === 'undefined') {
+        pdfStudio.pdfDoc = null;
+        pdfStudio.pages = [{ type: 'blank', width: 800, height: 1040, strokes: [] }];
+        await renderStudioPage(0);
+        setStudioStatus('Blank worksheet ready — or click Open Local PDF.');
+        return;
+      }
+      setStudioStatus('Rendering PDF pages…');
+      pdfStudio.pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
+      pdfStudio.pages = [];
+      for (let i = 1; i <= pdfStudio.pdfDoc.numPages; i++) {
+        pdfStudio.pages.push({ type: 'pdf', pdfPageNum: i, width: 800, height: 1040, strokes: [] });
+      }
+      await renderStudioPage(0);
+      setStudioStatus(`Loaded ${pdfStudio.pages.length} page(s). Annotate and submit directly!`);
+    }
+
+    async function openAssignmentInStudio(assignmentId, title) {
+      const panel = document.getElementById('pdfStudioPanel');
+      if (panel) { panel.classList.remove('hidden'); panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      setStudioStatus('Loading assignment PDF…');
+      try {
+        const token = hub.getSession()?.token || '';
+        const res = await fetch(`${hub.getApiBase()}/api/assignments/${encodeURIComponent(assignmentId)}/pdf`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        const data = await res.json();
+        if (res.ok && data.contentBase64) {
+          const bin = atob(data.contentBase64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          await loadPdfBytesIntoStudio(bytes, title, assignmentId);
+        } else {
+          await loadPdfBytesIntoStudio(null, title, assignmentId);
+          setStudioStatus('No PDF attached to this task — use the blank sheet or Open Local PDF.');
+        }
+      } catch (err) {
+        await loadPdfBytesIntoStudio(null, title, assignmentId);
+        setStudioStatus('Could not load remote PDF — opened blank sheet.');
+      }
+    }
+
+    async function openDrivePdfInStudio(fileId, fileName) {
+      setStudioStatus('Loading Drive PDF into studio…');
+      const res = await hub.downloadClassDropPdf({ fileId, fileName });
+      if (!res.ok || !res.contentBase64) return showToast(res.error || 'Could not load PDF.');
+      const bin = atob(res.contentBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      await loadPdfBytesIntoStudio(bytes, fileName, document.getElementById('cdAssignmentId')?.value || '');
+    }
+
+    function loadLocalPdfIntoStudio(ev) {
+      const f = ev.target.files?.[0];
+      ev.target.value = '';
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => loadPdfBytesIntoStudio(new Uint8Array(r.result), f.name.replace(/\.pdf$/i, ''), pdfStudio.assignmentId);
+      r.readAsArrayBuffer(f);
+    }
+
+    function closePdfStudio() {
+      document.getElementById('pdfStudioPanel')?.classList.add('hidden');
+    }
+
+    async function exportAnnotatedPdfBase64() {
+      if (!window.jspdf?.jsPDF) throw new Error('PDF exporter not loaded yet.');
+      const { jsPDF } = window.jspdf;
+      const savedIdx = pdfStudio.currentIdx;
+      let doc = null;
+      for (let i = 0; i < pdfStudio.pages.length; i++) {
+        await renderStudioPage(i);
+        const rc = document.getElementById('pdfRenderCanvas');
+        const ac = document.getElementById('pdfAnnotCanvas');
+        const merged = document.createElement('canvas');
+        merged.width = rc.width; merged.height = rc.height;
+        const mctx = merged.getContext('2d');
+        mctx.drawImage(rc, 0, 0);
+        mctx.drawImage(ac, 0, 0);
+        const imgData = merged.toDataURL('image/jpeg', 0.88);
+        const orient = rc.width > rc.height ? 'l' : 'p';
+        if (!doc) doc = new jsPDF({ orientation: orient, unit: 'px', format: [rc.width, rc.height] });
+        else doc.addPage([rc.width, rc.height], orient);
+        doc.addImage(imgData, 'JPEG', 0, 0, rc.width, rc.height);
+      }
+      await renderStudioPage(savedIdx);
+      return String(doc.output('datauristring')).split(',')[1] || '';
+    }
+
+    async function saveAnnotatedPdf() {
+      try {
+        setStudioStatus('Generating annotated PDF…');
+        const b64 = await exportAnnotatedPdfBase64();
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(pdfStudio.title || 'worksheet').replace(/[^a-z0-9_-]+/gi, '_')}-annotated.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        setStudioStatus('Annotated PDF saved to your device.');
+      } catch (err) {
+        setStudioStatus(err.message);
+      }
+    }
+
+    async function submitAnnotatedPdfDirectly() {
+      const btn = document.getElementById('directSubmitAnnotatedBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
+      try {
+        setStudioStatus('Building & uploading annotated PDF as homework…');
+        const b64 = await exportAnnotatedPdfBase64();
+        const fileName = `${(pdfStudio.title || 'worksheet').replace(/[^a-z0-9_-]+/gi, '_')}-annotated.pdf`;
+        const approxSize = Math.round((b64.length * 3) / 4);
+        const res = await hub.uploadClassDropAssignment({
+          assignmentId: pdfStudio.assignmentId || null,
+          title: pdfStudio.title || 'Annotated ClassDrop Homework',
+          notes: 'Submitted directly from PDF Annotation Studio',
+          files: [{ name: fileName, size: approxSize, type: 'application/pdf', contentBase64: b64 }]
+        });
+        if (!res.ok) throw new Error(res.error || 'Direct submission failed.');
+        showToast('Annotated PDF submitted for teacher evaluation!');
+        setStudioStatus('Submitted! Your teacher can now grade it.');
+        closePdfStudio();
+        await loadAllData(true);
+      } catch (err) {
+        setStudioStatus(`Error: ${err.message}`);
+        showToast(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Annotated PDF Directly →'; }
+      }
+    }
 
     // Boot
     renderShell();
