@@ -602,6 +602,15 @@
     const isWithinUpcomingSessionWindow = () => getHomeUpcomingClasses24h().some((c) => c.isActive);
     const isSessionJoinGreen = () => isStudentMeetLive() || isWithinUpcomingSessionWindow();
 
+    function formatCountdown(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad2 = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}h ${pad2(m)}m ${pad2(s)}s` : `${m}m ${pad2(s)}s`;
+    }
+
     function renderHomeUpcomingClassesHtml() {
       const list = getHomeUpcomingClasses24h();
       if (!list.length) {
@@ -609,10 +618,9 @@
       }
       const nowMs = Date.now();
       return list.map((c) => {
-        const diffMin = Math.max(0, Math.ceil((c.startMs - nowMs) / 60000));
-        const statusText = c.isActive
-          ? (nowMs >= c.startMs ? 'In Progress' : 'Opens in <10m')
-          : `Starts in ${diffMin >= 60 ? `${Math.floor(diffMin / 60)}h ${diffMin % 60}m` : `${diffMin}m`}`;
+        const statusText = nowMs >= c.startMs
+          ? 'In Progress'
+          : `Starts in ${formatCountdown(c.startMs - nowMs)}`;
         const btnHtml = c.isActive
           ? `<button onclick="navigate('meet')" class="shrink-0 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm ring-2 ring-emerald-500/25 transition">● Join Now →</button>`
           : `<button type="button" disabled title="Active 10 minutes before session time" class="shrink-0 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold cursor-not-allowed">Join Now</button>`;
@@ -621,7 +629,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="font-bold text-sm text-slate-900 dark:text-white truncate">${esc(c.title || 'Mathematics Class')}</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${c.isActive ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${statusText}</span>
+                <span class="text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full ${c.isActive ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${statusText}</span>
               </div>
               <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(c.date)} · ${esc(c.start || '')} – ${esc(c.end || '')} (${esc(c.tz)})</div>
             </div>
@@ -902,6 +910,19 @@
       if (!hub.isTeacher()) {
         meetStatusTimer = setInterval(checkStudentMeetLive, 15000);
       }
+      // 1-second client-side countdown tick for Upcoming Classes on Home
+      if (window._homeTickTimer) clearInterval(window._homeTickTimer);
+      window._homeTickTimer = setInterval(() => {
+        if (!hub.isAuthenticated() || activeView !== 'home') return;
+        const tc = document.getElementById('homeUpcomingClassesList');
+        if (tc) tc.innerHTML = renderHomeUpcomingClassesHtml();
+        const jb = document.getElementById('homeJoinSessionBtn');
+        if (jb) {
+          const green = isSessionJoinGreen();
+          jb.className = `text-[11px] font-bold px-3 py-1.5 rounded-lg ${green ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition`;
+          jb.textContent = green ? '● Join Session' : 'Join Session';
+        }
+      }, 1000);
     }
 
     async function checkStudentMeetLive() {
