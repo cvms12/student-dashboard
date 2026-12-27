@@ -456,6 +456,10 @@
       apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}`),
     teacherSaveMeet: (studentId, value) =>
       apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
+    meetHeartbeat: (deltaSec = 30) =>
+      apiFetch('/api/meet/heartbeat', { method: 'POST', body: { deltaSec } }),
+    teacherMeetHeartbeat: (studentId, deltaSec = 30) =>
+      apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}/heartbeat`, { method: 'POST', body: { deltaSec } }),
 
     // Per-student 1-on-1 CoBrowser session control (teacher initiates/closes; student auto-syncs)
     getCoBrowserState: () => apiFetch('/api/state/cobrowser/session'),
