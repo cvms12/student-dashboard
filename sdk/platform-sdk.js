@@ -251,44 +251,90 @@
       const currentUrl = location.href;
       const loginUrl = `${hubUrl}${hubUrl.includes('?') ? '&' : '?'}returnTo=${encodeURIComponent(currentUrl)}`;
 
+      const ensureLoaderStyles = () => {
+        if (document.getElementById('mathipie-gate-style')) return;
+        const st = document.createElement('style');
+        st.id = 'mathipie-gate-style';
+        st.textContent =
+          '@keyframes mpSpin{to{transform:rotate(360deg)}}' +
+          '@keyframes mpPulse{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1}}' +
+          '@keyframes mpFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}' +
+          '@keyframes mpBar{0%{transform:translateX(-100%)}100%{transform:translateX(220%)}}';
+        document.head.appendChild(st);
+      };
+
+      const showMathipieLoader = () => {
+        ensureLoaderStyles();
+        let ov = document.getElementById('cvms12-login-gate');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'cvms12-login-gate';
+          document.body.appendChild(ov);
+        }
+        ov.style.cssText =
+          'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;' +
+          'background:radial-gradient(circle at 50% 35%,#1e1b4b 0%,#0f172a 55%,#020617 100%);color:#f8fafc;' +
+          'font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;transition:opacity .25s ease;';
+        document.documentElement.style.overflow = 'hidden';
+        ov.innerHTML =
+          '<div style="position:relative;width:96px;height:96px;display:flex;align-items:center;justify-content:center;margin-bottom:20px;">' +
+            '<div style="position:absolute;inset:0;border-radius:999px;border:2.5px solid rgba(99,102,241,.22);border-top-color:#38bdf8;border-right-color:#a855f7;animation:mpSpin 1.1s linear infinite;"></div>' +
+            '<div style="position:absolute;inset:10px;border-radius:999px;border:2px dashed rgba(56,189,248,.28);animation:mpSpin 3.4s linear infinite reverse;"></div>' +
+            '<div style="width:58px;height:58px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#6366f1,#a855f7);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:28px;color:#fff;box-shadow:0 0 36px rgba(99,102,241,.55);animation:mpPulse 1.8s ease-in-out infinite;">π</div>' +
+          '</div>' +
+          '<div style="font-size:18px;font-weight:800;letter-spacing:-0.02em;background:linear-gradient(90deg,#e0f2fe,#c7d2fe,#f5d0fe);-webkit-background-clip:text;color:transparent;">Student\'s Mathipie</div>' +
+          '<div style="width:140px;height:3px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden;margin-top:14px;">' +
+            '<div style="width:45%;height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#818cf8,#c084fc);animation:mpBar 1.15s ease-in-out infinite;"></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:18px;margin-top:22px;font-size:15px;font-weight:700;color:rgba(148,163,184,.45);">' +
+            '<span style="animation:mpFloat 2.2s ease-in-out infinite;">∑</span>' +
+            '<span style="animation:mpFloat 2.6s ease-in-out .3s infinite;">∫</span>' +
+            '<span style="animation:mpFloat 2.4s ease-in-out .6s infinite;">√</span>' +
+            '<span style="animation:mpFloat 2.8s ease-in-out .9s infinite;">∞</span>' +
+          '</div>';
+      };
+
       const ensureOverlay = (title, message, showButton = false) => {
         let ov = document.getElementById('cvms12-login-gate');
         if (!ov) {
           ov = document.createElement('div');
           ov.id = 'cvms12-login-gate';
-          ov.style.cssText =
-            'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;' +
-            'background:linear-gradient(135deg,#0f172a 0%,#0c4a6e 55%,#1e1b4b 100%);color:#f8fafc;' +
-            'font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;';
           document.body.appendChild(ov);
         }
+        ov.style.cssText =
+          'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;' +
+          'background:radial-gradient(circle at 50% 35%,#1e1b4b 0%,#0f172a 55%,#020617 100%);color:#f8fafc;' +
+          'font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;';
         document.documentElement.style.overflow = 'hidden';
         ov.innerHTML =
           `<div style="max-width:420px;width:100%;padding:32px;border-radius:24px;background:rgba(15,23,42,.86);border:1px solid rgba(148,163,184,.28);box-shadow:0 24px 60px rgba(0,0,0,.45);text-align:center;">` +
-          `<div style="width:52px;height:52px;margin:0 auto 16px;border-radius:14px;background:linear-gradient(135deg,#0284c7,#4f46e5);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;letter-spacing:-0.03em;">C12</div>` +
+          `<div style="width:52px;height:52px;margin:0 auto 16px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#6366f1,#a855f7);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;color:#fff;">π</div>` +
           `<h2 style="margin:0 0 8px;font-size:21px;font-weight:800;">${escapeHtml(title)}</h2>` +
           `<p style="margin:0 0 22px;font-size:13px;line-height:1.5;color:#cbd5e1;">${escapeHtml(message)}</p>` +
           (showButton
-            ? `<a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:12px 24px;border-radius:12px;background:#0284c7;color:#fff;text-decoration:none;font-weight:700;font-size:14px;">Sign In at Student Hub →</a>`
-            : `<div style="font-size:12px;color:#7dd3fc;font-weight:600;">Verifying your session…</div>`) +
+            ? `<a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:12px 24px;border-radius:12px;background:#0284c7;color:#fff;text-decoration:none;font-weight:700;font-size:14px;">Sign In at Student's Mathipie →</a>`
+            : '') +
           `</div>`;
       };
 
       const removeOverlay = () => {
         const ov = document.getElementById('cvms12-login-gate');
-        if (ov) ov.remove();
+        if (ov) {
+          ov.style.opacity = '0';
+          setTimeout(() => ov.remove(), 220);
+        }
         document.documentElement.style.overflow = '';
       };
 
       const lockAndRedirect = (msg) => {
-        ensureOverlay('Student Hub Login Required', msg || 'Please sign in with your Student Hub account to open this app. Redirecting you now…', true);
+        ensureOverlay("Student's Mathipie Sign-In", msg || "Please sign in with your Student's Mathipie account to open this app. Redirecting you now…", true);
         setTimeout(() => {
           if (location.href !== loginUrl) location.replace(loginUrl);
         }, 700);
       };
 
-      // Immediately show gate while checking session so protected UI never flashes
-      ensureOverlay('Checking Sign-In…', 'Verifying your CVMS12 Student Hub session.', false);
+      // Show Mathipie's smooth branded web animation while verifying session (no popup box)
+      showMathipieLoader();
 
       const session = getSession();
       if (!session || !session.token) {
