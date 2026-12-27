@@ -448,6 +448,15 @@
     teacherSaveWhiteboard: (studentId, value) =>
       apiFetch(`/api/teacher/whiteboard/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
 
+    // Per-student 1-on-1 Mathipie Meet session status (silent — does not interrupt active call)
+    getMeetState: () => apiFetch('/api/state/meet/session'),
+    saveMeetState: (value) =>
+      apiFetch('/api/state/meet/session', { method: 'PUT', body: { value, appId: 'meet' } }),
+    teacherGetMeet: (studentId) =>
+      apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}`),
+    teacherSaveMeet: (studentId, value) =>
+      apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
+
     // ClassDrop Native Integration (Auto Drive Folder, Files, Download, Upload)
     ensureClassDropSession: () => apiFetch('/api/classdrop/session', { method: 'POST' }),
     listClassDropFiles: (payload = {}) => apiFetch('/api/classdrop/files', { method: 'POST', body: payload }),

@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <script src="./sdk/platform-sdk.js?v=20261227a"></script>
+  <script src="./sdk/platform-sdk.js?v=20261227b"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
@@ -376,6 +376,13 @@
                 </span>
                 <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">1:1</span>
               </button>
+              <button data-nav="meet" onclick="navigate('meet')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
+                <span class="flex items-center gap-3">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/></svg>
+                  Live Session
+                </span>
+                <span id="navMeetChip" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">MEET</span>
+              </button>
             </div>
           </div>
 
@@ -502,9 +509,17 @@
     let pendingUploadFiles = [];
     let whiteboardStudentId = '';
     let whiteboardSearch = '';
+    let meetStudentId = '';
+    let meetSearch = '';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const getWhiteboardRoom = (studentId) =>
       `mp-${String(studentId || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
+    const getMeetRoom = (studentId) =>
+      `mpmeet-${String(studentId || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30)}`;
+    const isStudentMeetLive = () => {
+      const ses = dashboardData?.sharedState?.meet?.session;
+      return Boolean(ses && ses.status === 'live');
+    };
 
     function applyTheme(dark) { document.documentElement.classList.toggle('dark', dark); }
     function toggleTheme() {
@@ -782,7 +797,7 @@
           setSyncStatus(false, err.message || 'Teacher sync error');
         }
       }
-      if (activeView && dashboardData && activeView !== 'whiteboard') renderCurrentView();
+      if (activeView && dashboardData && activeView !== 'whiteboard' && activeView !== 'meet') renderCurrentView();
     }
 
     function updateSidebarBadges() {
@@ -796,6 +811,16 @@
       const pChip = document.getElementById('navPendingChip');
       pChip.textContent = pending;
       pChip.classList.toggle('hidden', pending === 0);
+      const mChip = document.getElementById('navMeetChip');
+      if (mChip) {
+        const liveNow = hub.isTeacher()
+          ? (teacherData?.students || []).some((s) => s.meet_live)
+          : isStudentMeetLive();
+        mChip.textContent = liveNow ? '● LIVE' : 'MEET';
+        mChip.className = liveNow
+          ? 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500 text-white animate-pulse'
+          : 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      }
     }
 
     function refreshCurrentView() {
@@ -850,8 +875,9 @@
                 <h2 class="text-lg sm:text-xl font-bold tracking-tight">Good Day, ${esc(firstName)}</h2>
                 <p class="text-xs sm:text-sm text-blue-100 mt-0.5">100 MPC = ₹1 • Max 5 levels/day • XP &amp; MPC reset on the 1st of every month.</p>
                 <div class="mt-3 flex flex-wrap gap-2">
-                  <a href="${EXTERNAL_DASHBOARD_URL}" target="_blank" rel="noopener" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white text-indigo-800 hover:bg-blue-50 transition">Open Dashboard ↗</a>
+                  <button onclick="navigate('meet')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg ${isStudentMeetLive() ? 'bg-emerald-400 text-slate-950 hover:bg-emerald-300 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition">${isStudentMeetLive() ? '● Join Live Session' : 'Join Session'}</button>
                   <button onclick="navigate('quizzes')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">Quizzes &amp; Rewards →</button>
+                  <a href="${EXTERNAL_DASHBOARD_URL}" target="_blank" rel="noopener" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">Dashboard ↗</a>
                 </div>
               </div>
             </div>
@@ -1475,7 +1501,7 @@
             <h3 class="text-sm font-bold mb-3">Student Progress &amp; Rewards Ledger</h3>
             <table class="w-full text-xs text-left">
               <thead><tr class="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-400">
-                <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">Roll No</th><th class="py-2 pr-3">Grade</th><th class="py-2 pr-3">Drive Folder</th><th class="py-2 pr-3">Subs</th><th class="py-2 pr-3">Avg %</th><th class="py-2 pr-3">XP</th><th class="py-2 pr-3">Earned</th><th class="py-2 pr-3">Redeemed</th><th class="py-2">Board</th>
+                <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">Roll No</th><th class="py-2 pr-3">Grade</th><th class="py-2 pr-3">Drive Folder</th><th class="py-2 pr-3">Subs</th><th class="py-2 pr-3">Avg %</th><th class="py-2 pr-3">XP</th><th class="py-2 pr-3">Earned</th><th class="py-2 pr-3">Redeemed</th><th class="py-2">Live Class</th>
               </tr></thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 ${students.length ? students.map((st) => `
@@ -1489,7 +1515,10 @@
                     <td class="py-2.5 pr-3 tabular-nums">${esc(st.monthly_xp_formatted ?? st.total_xp ?? 0)}</td>
                     <td class="py-2.5 pr-3 font-bold text-emerald-600 tabular-nums">${bothText(st.earned_this_month)}</td>
                     <td class="py-2.5 pr-3 text-amber-600 tabular-nums">${bothText(st.redeemed_this_month)}</td>
-                    <td class="py-2.5"><button onclick="openStudentWhiteboard('${esc(st.student_id)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 whitespace-nowrap">Board →</button></td>
+                    <td class="py-2.5"><div class="flex items-center gap-1.5">
+                      <button onclick="openStudentMeet('${esc(st.student_id)}')" class="px-2.5 py-1 rounded-lg ${st.meet_live ? 'bg-emerald-600 text-white' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'} font-bold whitespace-nowrap">${st.meet_live ? '● Live' : 'Meet →'}</button>
+                      <button onclick="openStudentWhiteboard('${esc(st.student_id)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 whitespace-nowrap">Board →</button>
+                    </div></td>
                   </tr>`).join('') : `<tr><td colspan="10" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
               </tbody>
             </table>
@@ -1612,29 +1641,147 @@
       }
     }
 
+    function renderMeetView() {
+      const u = hub.getUser() || {};
+      const isT = hub.isTeacher();
+      const students = isT ? (teacherData?.students || []) : [];
+
+      if (isT) {
+        if (!students.length) {
+          return `
+            <div class="view-fade bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center space-y-2 shadow-xs">
+              <div class="text-3xl">🎥</div>
+              <h3 class="text-base font-bold">No Registered Students Yet</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Once students register in Student's Mathipie, each student will automatically get their own private 1-on-1 Live Session room here.</p>
+            </div>`;
+        }
+        if (!meetStudentId || !students.some((s) => s.student_id === meetStudentId)) {
+          meetStudentId = students[0].student_id;
+        }
+      }
+
+      const activeStudent = isT ? students.find((s) => s.student_id === meetStudentId) : null;
+      const targetStudentId = isT ? activeStudent.student_id : u.id;
+      const room = getMeetRoom(targetStudentId);
+      const roomLabel = isT ? `1-on-1 with ${activeStudent.full_name}` : `${u.fullName || 'Student'} ↔ Teacher`;
+      const meetUrl = new URL('./meet.html', location.href);
+      meetUrl.searchParams.set('room', room);
+      meetUrl.searchParams.set('roomLabel', roomLabel);
+      meetUrl.searchParams.set('role', isT ? 'teacher' : 'student');
+      meetUrl.searchParams.set('name', u.fullName || (isT ? 'Teacher' : 'Student'));
+      meetUrl.searchParams.set('uid', u.id || 'u_local');
+
+      const q = meetSearch.trim().toLowerCase();
+      const filtered = isT
+        ? students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q))
+        : [];
+      const liveNow = isT ? Boolean(activeStudent?.meet_live) : isStudentMeetLive();
+
+      return `
+        <div class="view-fade space-y-3">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${liveNow ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300' : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'} flex items-center justify-center text-lg shrink-0">🎥</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 dark:text-white truncate flex items-center gap-2">
+                  ${isT ? `1-on-1 Session with ${esc(activeStudent.full_name)}` : 'Your Private Live Session Room'}
+                  ${liveNow ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-white">● LIVE</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                  HD video, mic, screen sharing &amp; virtual backgrounds — encrypted peer-to-peer
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${isT ? `
+                <input id="meetStudentSearch" type="text" value="${esc(meetSearch)}" oninput="filterMeetStudents(this.value)" placeholder="Filter student…" class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                <select id="meetStudentSelect" onchange="selectMeetStudent(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                  ${(filtered.length ? filtered : students).map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === meetStudentId ? 'selected' : ''}>${s.meet_live ? '● ' : ''}${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('')}
+                </select>
+              ` : ''}
+              <button onclick="${isT ? `openStudentWhiteboard('${esc(activeStudent.student_id)}')` : `navigate('whiteboard')`}" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition whitespace-nowrap">Whiteboard</button>
+              <a href="${esc(meetUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition whitespace-nowrap">Open Full Screen ↗</a>
+            </div>
+          </div>
+
+          <div class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-slate-950" style="height: calc(100vh - 220px); min-height: 580px;">
+            <iframe
+              id="meetFrame"
+              src="${esc(meetUrl.toString())}"
+              class="w-full h-full border-0 block"
+              title="Mathipie Meet Live Video Session"
+              allow="camera; microphone; display-capture; fullscreen; clipboard-read; clipboard-write; autoplay"
+            ></iframe>
+          </div>
+        </div>`;
+    }
+
+    function selectMeetStudent(studentId) {
+      meetStudentId = studentId;
+      renderCurrentView();
+    }
+
+    function filterMeetStudents(val) {
+      meetSearch = val;
+      const sel = document.getElementById('meetStudentSelect');
+      if (!sel || !teacherData?.students) return;
+      const q = val.trim().toLowerCase();
+      const filtered = teacherData.students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q));
+      const list = filtered.length ? filtered : teacherData.students;
+      sel.innerHTML = list.map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === meetStudentId ? 'selected' : ''}>${s.meet_live ? '● ' : ''}${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('');
+    }
+
+    function openStudentMeet(studentId) {
+      meetStudentId = studentId;
+      navigate('meet');
+    }
+
     window.addEventListener('message', async (event) => {
       if (event.origin !== location.origin) return;
-      const frame = document.getElementById('eduboardFrame');
-      if (!frame || event.source !== frame.contentWindow) return;
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
 
-      if (msg.type === 'WHITEBOARD_READY') {
-        loadWhiteboardSnapshotIntoFrame(msg.room);
-      } else if (msg.type === 'WHITEBOARD_STATE_CHANGED' && msg.snapshot) {
-        const isT = hub.isTeacher();
-        const targetStudentId = isT ? whiteboardStudentId : hub.getUser()?.id;
-        if (!targetStudentId || getWhiteboardRoom(targetStudentId) !== msg.room) return;
-        try {
-          const res = isT
-            ? await hub.teacherSaveWhiteboard(targetStudentId, msg.snapshot)
-            : await hub.saveWhiteboardState(msg.snapshot);
-          frame.contentWindow.postMessage(
-            { type: 'WHITEBOARD_SAVE_STATUS', ok: Boolean(res.ok), tooLarge: Boolean(res.tooLarge) },
-            location.origin
-          );
-        } catch {
-          frame.contentWindow.postMessage({ type: 'WHITEBOARD_SAVE_STATUS', ok: false }, location.origin);
+      const wbFrame = document.getElementById('eduboardFrame');
+      if (wbFrame && event.source === wbFrame.contentWindow) {
+        if (msg.type === 'WHITEBOARD_READY') {
+          loadWhiteboardSnapshotIntoFrame(msg.room);
+        } else if (msg.type === 'WHITEBOARD_STATE_CHANGED' && msg.snapshot) {
+          const isT = hub.isTeacher();
+          const targetStudentId = isT ? whiteboardStudentId : hub.getUser()?.id;
+          if (!targetStudentId || getWhiteboardRoom(targetStudentId) !== msg.room) return;
+          try {
+            const res = isT
+              ? await hub.teacherSaveWhiteboard(targetStudentId, msg.snapshot)
+              : await hub.saveWhiteboardState(msg.snapshot);
+            wbFrame.contentWindow.postMessage(
+              { type: 'WHITEBOARD_SAVE_STATUS', ok: Boolean(res.ok), tooLarge: Boolean(res.tooLarge) },
+              location.origin
+            );
+          } catch {
+            wbFrame.contentWindow.postMessage({ type: 'WHITEBOARD_SAVE_STATUS', ok: false }, location.origin);
+          }
+        }
+        return;
+      }
+
+      const meetFrame = document.getElementById('meetFrame');
+      if (meetFrame && event.source === meetFrame.contentWindow) {
+        if (msg.type === 'MEET_OPEN_WHITEBOARD') {
+          if (hub.isTeacher() && meetStudentId) openStudentWhiteboard(meetStudentId);
+          else navigate('whiteboard');
+        } else if (msg.type === 'MEET_SESSION_STATUS' && hub.isTeacher() && meetStudentId) {
+          if (getMeetRoom(meetStudentId) !== msg.room) return;
+          try {
+            await hub.teacherSaveMeet(meetStudentId, {
+              status: msg.status === 'live' ? 'live' : 'ended',
+              hostName: msg.hostName || hub.getUser()?.fullName || 'Teacher',
+              updatedAt: msg.updatedAt || Date.now()
+            });
+            const row = (teacherData?.students || []).find((s) => s.student_id === meetStudentId);
+            if (row) row.meet_live = msg.status === 'live';
+            updateSidebarBadges();
+          } catch {}
         }
       }
     });
@@ -1647,6 +1794,7 @@
       library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (no XP/MPC)', render: renderLibraryView },
       cobrowser: { title: 'CoBrowser Live', sub: 'Shared live workspace & whiteboard (no XP/MPC)', render: renderCoBrowserView },
       whiteboard: { title: 'Live Whiteboard', sub: 'Private 1-on-1 real-time board synced with your login (auto-saved)', render: renderWhiteboardView },
+      meet: { title: 'Live Session', sub: '1-on-1 video call, screen sharing & virtual backgrounds', render: renderMeetView },
       reports: { title: 'Reports & Focus', sub: 'Cross-app accuracy & weak-topic recommendations', render: renderReportsView },
       account: { title: 'My Account', sub: 'Profile & reward rule summary', render: renderAccountView },
       teacher: { title: 'Teacher Console', sub: 'Class reports, assignments & reward approvals', render: renderTeacherView }
