@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mathipie Chat &amp; File Space</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    .chat-scroll::-webkit-scrollbar { width: 5px; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col h-full overflow-hidden">
+
+  <!-- Top Bar -->
+  <header class="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold flex items-center justify-center text-sm shrink-0">💬</div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 id="partnerTitle" class="text-sm font-bold truncate">Connecting…</h1>
+          <span id="p2pBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">Syncing</span>
+        </div>
+        <div id="partnerSub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">1:1 Encrypted Chat, Call &amp; File Space</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <!-- Tabs -->
+      <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-bold">
+        <button id="tabChatBtn" onclick="switchTab('chat')" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs transition">💬 Chat</button>
+        <button id="tabFilesBtn" onclick="switchTab('files')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">📁 Files (<span id="filesCount">0</span>)</button>
+      </div>
+
+      <!-- Call Buttons -->
+      <button id="audioCallBtn" onclick="startCall(false)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5">📞 Audio</button>
+      <button id="videoCallBtn" onclick="startCall(true)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1.5">📹 Video</button>
+    </div>
+  </header>
+
+  <!-- Incoming Call Banner -->
+  <div id="incomingCallBar" class="hidden shrink-0 bg-indigo-600 text-white px-4 py-2.5 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 text-xs font-bold">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-ping"></span>
+      <span id="incomingCallText">Incoming call…</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="acceptIncomingCall(false)" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold">Answer Audio</button>
+      <button onclick="acceptIncomingCall(true)" class="px-3 py-1.5 rounded-lg bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-bold">Answer Video</button>
+      <button onclick="declineIncomingCall()" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold">Decline</button>
+    </div>
+  </div>
+
+  <!-- Active Call Panel -->
+  <div id="activeCallPanel" class="hidden shrink-0 bg-slate-900 text-white border-b border-slate-800 p-3 space-y-2.5">
+    <div class="flex items-center justify-between text-xs">
+      <div class="flex items-center gap-2 font-bold">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="callStatusText">In Call</span>
+        <span id="callTimerText" class="font-mono text-slate-300">00:00</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="muteMicBtn" onclick="toggleMic()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">🎙️ Mute</button>
+        <button id="toggleCamBtn" onclick="toggleCam()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">📷 Cam</button>
+        <button onclick="endCall(true)" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-bold">End Call</button>
+      </div>
+    </div>
+    <div id="videoGrid" class="grid grid-cols-2 gap-2.5 max-h-56">
+      <div class="relative rounded-xl overflow-hidden bg-slate-800 aspect-video max-h-52 flex items-center justify-center">
+        <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+        <span class="absolute bottom-1.5 left-2 text-[10px] font-bold px-2 py-0.5 rounded bg-black/60" id="remoteVideoLabel">Partner</span>
+      </div>
+      <div class="relative rounded-xl overflow-hidden bg-slate-800 aspect-video max-h-52 flex items-center justify-center">
+        <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <span class="absolute bottom-1.5 left-2 text-[10px] font-bold px-2 py-0.5 rounded bg-black/60">You</span>
+      </div>
+    </div>
+    <audio id="remoteAudio" autoplay></audio>
+  </div>
+
+  <!-- Auth / Empty State -->
+  <div id="authNotice" class="hidden flex-1 flex items-center justify-center p-6 text-center text-sm text-slate-500"></div>
+
+  <!-- CHAT TAB -->
+  <main id="chatView" class="flex-1 flex flex-col min-h-0">
+    <div id="messagesList" class="flex-1 overflow-y-auto chat-scroll p-4 space-y-3"></div>
+    <div id="typingRow" class="hidden px-4 py-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400">Partner is typing…</div>
+
+    <!-- Composer -->
+    <form id="chatForm" onsubmit="handleSendMessage(event)" class="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-3 flex items-end gap-2">
+      <input id="fileInput" type="file" class="hidden" onchange="handleFileSelected(event)" />
+      <button type="button" onclick="document.getElementById('fileInput').click()" title="Share file (max 700 KB)" class="shrink-0 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">📎</button>
+      <textarea id="msgInput" rows="1" placeholder="Type a message… (Enter to send, Shift+Enter for new line)" onkeydown="handleMsgKey(event)" oninput="notifyTyping()" class="flex-1 resize-none px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-h-28"></textarea>
+      <button type="submit" id="sendBtn" class="shrink-0 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">Send →</button>
+    </form>
+  </main>
+
+  <!-- SHARED FILES TAB -->
+  <section id="filesView" class="hidden flex-1 overflow-y-auto chat-scroll p-4 space-y-4">
+    <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-5 text-center space-y-2">
+      <div class="text-2xl">📁</div>
+      <div class="text-sm font-bold">Shared File Space</div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Upload notes, PDFs, screenshots, or worksheets (max 700 KB per file) synced with this chat.</p>
+      <button type="button" onclick="document.getElementById('fileInput').click()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">+ Upload File</button>
+    </div>
+    <div id="filesList" class="space-y-2.5"></div>
+  </section>
+
+  <!-- Status Toast -->
+  <div id="toastBox" class="hidden fixed bottom-16 right-4 z-50 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg"></div>
+
+  <script>
+    const API_BASE = 'https://cvms12-student-hub-api.collabs-vms.workers.dev';
+    const qs = new URLSearchParams(location.search);
+    const hashParams = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+
+    let authToken = hashParams.get('token') || qs.get('token') || localStorage.getItem('cvms12_hub_token') || '';
+    if (authToken) {
+      try { localStorage.setItem('cvms12_hub_token', authToken); } catch {}
+    }
+
+    function applyTheme(t) {
+      document.documentElement.classList.toggle('dark', t === 'dark');
+    }
+    applyTheme(qs.get('theme') || localStorage.getItem('cvms12_theme') || 'light');
+
+    let currentUser = null;
+    let activeStudentId = qs.get('studentId') || '';
+    let activeStudentName = qs.get('studentName') || '';
+    let messages = [];
+    let sharedFiles = [];
+    let lastCreatedAt = '';
+    let pollTimer = null;
+
+    // PeerJS state
+    let peer = null;
+    let dataConn = null;
+    let mediaCall = null;
+    let localStream = null;
+    let pendingIncomingCall = null;
+    let incomingCallMeta = null;
+    let micMuted = false;
+    let camOff = false;
+    let callTimer = null;
+    let callSeconds = 0;
+    let typingHideTimer = null;
+    let lastTypingSent = 0;
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function formatBytes(n) {
+      const b = Number(n || 0);
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...opts,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          ...(opts.headers || {})
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      return data;
+    }
+
+    function switchTab(tab) {
+      const isChat = tab === 'chat';
+      document.getElementById('chatView').classList.toggle('hidden', !isChat);
+      document.getElementById('filesView').classList.toggle('hidden', isChat);
+      document.getElementById('tabChatBtn').className = isChat
+        ? 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs transition'
+        : 'px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+      document.getElementById('tabFilesBtn').className = !isChat
+        ? 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs transition'
+        : 'px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+    }
+
+    function isTeacherRole() {
+      return currentUser && ['teacher', 'admin'].includes(currentUser.role);
+    }
+
+    function updateHeader() {
+      if (!currentUser) return;
+      if (isTeacherRole()) {
+        document.getElementById('partnerTitle').textContent = activeStudentName ? `Chat with ${activeStudentName}` : 'Select a Student';
+        document.getElementById('partnerSub').textContent = activeStudentId ? '1:1 Teacher ↔ Student Chat, Call & Files' : 'Choose a student from the dropdown above';
+      } else {
+        document.getElementById('partnerTitle').textContent = 'Teacher Chat & File Space';
+        document.getElementById('partnerSub').textContent = `Logged in as ${currentUser.full_name || currentUser.email}`;
+      }
+    }
+
+    function renderMessages() {
+      const list = document.getElementById('messagesList');
+      if (!activeStudentId) {
+        list.innerHTML = `<div class="py-16 text-center text-xs text-slate-400">Select a student above to open their 1:1 chat &amp; file space.</div>`;
+        return;
+      }
+      if (!messages.length) {
+        list.innerHTML = `<div class="py-16 text-center text-xs text-slate-400">No messages yet. Say hello or share a file below!</div>`;
+        return;
+      }
+      const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
+      list.innerHTML = messages.map((m) => {
+        const mine = m.sender_id === currentUser?.id;
+        if (m.msg_type === 'call') {
+          return `<div class="text-center"><span class="inline-block px-3 py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">${esc(m.body)} • ${esc(new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</span></div>`;
+        }
+        const fileCard = m.file_id ? `
+          <div class="mt-1.5 p-2.5 rounded-xl ${mine ? 'bg-white/15 border border-white/20' : 'bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700'} flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">📎 ${esc(m.file_name)}</div>
+              <div class="text-[10px] opacity-80">${formatBytes(m.file_size)}</div>
+            </div>
+            <button type="button" onclick="downloadSharedFile('${esc(m.file_id)}')" class="shrink-0 px-2.5 py-1 rounded-lg ${mine ? 'bg-white text-blue-700' : 'bg-blue-600 text-white'} text-[11px] font-bold">Download</button>
+          </div>` : '';
+        return `
+          <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[82%] sm:max-w-[70%] rounded-2xl px-3.5 py-2.5 shadow-xs ${mine ? 'bg-blue-600 text-white rounded-br-sm' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-sm'}">
+              <div class="text-[10px] font-bold opacity-75 mb-0.5">${esc(m.sender_name)} • ${esc(new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</div>
+              ${m.body ? `<div class="text-sm whitespace-pre-wrap break-words">${esc(m.body)}</div>` : ''}
+              ${fileCard}
+            </div>
+          </div>`;
+      }).join('');
+      if (atBottom || messages.length <= 20) {
+        list.scrollTop = list.scrollHeight;
+      }
+    }
+
+    function renderFiles() {
+      document.getElementById('filesCount').textContent = String(sharedFiles.length);
+      const box = document.getElementById('filesList');
+      if (!activeStudentId) {
+        box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">Select a student to view shared files.</div>`;
+        return;
+      }
+      if (!sharedFiles.length) {
+        box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">No shared files yet.</div>`;
+        return;
+      }
+      box.innerHTML = sharedFiles.map((f) => {
+        const canDel = isTeacherRole() || f.uploader_id === currentUser?.id;
+        return `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">📄 ${esc(f.file_name)}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">By ${esc(f.uploader_name)} • ${formatBytes(f.file_size)} • ${esc(new Date(f.created_at).toLocaleString())}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="downloadSharedFile('${esc(f.id)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Download</button>
+              ${canDel ? `<button type="button" onclick="deleteSharedFile('${esc(f.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 text-xs font-bold hover:bg-rose-100">Delete</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function loadMessages(incremental = false) {
+      if (!activeStudentId) return;
+      try {
+        const query = incremental && lastCreatedAt
+          ? `?studentId=${encodeURIComponent(activeStudentId)}&after=${encodeURIComponent(lastCreatedAt)}`
+          : `?studentId=${encodeURIComponent(activeStudentId)}`;
+        const data = await api(`/api/chat/messages${query}`);
+        const incoming = data.messages || [];
+        if (!incremental) {
+          messages = incoming;
+        } else if (incoming.length) {
+          const seen = new Set(messages.map((m) => m.id));
+          for (const m of incoming) {
+            if (!seen.has(m.id)) messages.push(m);
+          }
+        }
+        if (messages.length) lastCreatedAt = messages[messages.length - 1].created_at;
+        renderMessages();
+      } catch (e) {
+        console.warn('Chat poll error:', e.message);
+      }
+    }
+
+    async function loadFiles() {
+      if (!activeStudentId) return;
+      try {
+        const data = await api(`/api/chat/files?studentId=${encodeURIComponent(activeStudentId)}`);
+        sharedFiles = data.files || [];
+        renderFiles();
+      } catch (e) {
+        console.warn('Files load error:', e.message);
+      }
+    }
+
+    function appendMessageUnique(msg) {
+      if (!msg || !msg.id) return;
+      if (!messages.some((m) => m.id === msg.id)) {
+        messages.push(msg);
+        lastCreatedAt = msg.created_at || lastCreatedAt;
+        renderMessages();
+      }
+    }
+
+    function handleMsgKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById('chatForm').requestSubmit();
+      }
+    }
+
+    async function handleSendMessage(e) {
+      e.preventDefault();
+      if (!activeStudentId) return;
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      try {
+        const data = await api('/api/chat/messages', {
+          method: 'POST',
+          body: JSON.stringify({ studentId: activeStudentId, body: text, msgType: 'text' })
+        });
+        appendMessageUnique(data.message);
+        if (dataConn && dataConn.open) {
+          dataConn.send({ type: 'chat-msg', message: data.message });
+        }
+      } catch (err) {
+        input.value = text;
+        showToast(err.message);
+      }
+    }
+
+    async function handleFileSelected(e) {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || !activeStudentId) return;
+      if (file.size > 700 * 1024) {
+        showToast('File must be 700 KB or smaller for Chat Space.');
+        return;
+      }
+      showToast(`Uploading ${file.name}…`);
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const base64 = String(reader.result || '').split(',')[1] || '';
+          const data = await api('/api/chat/files', {
+            method: 'POST',
+            body: JSON.stringify({
+              studentId: activeStudentId,
+              fileName: file.name,
+              fileType: file.type || 'application/octet-stream',
+              fileSize: file.size,
+              contentBase64: base64,
+              caption: ''
+            })
+          });
+          appendMessageUnique(data.message);
+          sharedFiles.unshift(data.file);
+          renderFiles();
+          if (dataConn && dataConn.open) {
+            dataConn.send({ type: 'chat-file', message: data.message, file: data.file });
+          }
+          showToast('File shared!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function downloadSharedFile(fileId) {
+      try {
+        showToast('Downloading…');
+        const data = await api(`/api/chat/files/${encodeURIComponent(fileId)}`);
+        const f = data.file;
+        const bin = atob(f.content_base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const blob = new Blob([bytes], { type: f.file_type || 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = f.file_name || 'file';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function deleteSharedFile(fileId) {
+      try {
+        await api(`/api/chat/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
+        sharedFiles = sharedFiles.filter((f) => f.id !== fileId);
+        messages = messages.filter((m) => m.file_id !== fileId);
+        renderFiles();
+        renderMessages();
+        if (dataConn && dataConn.open) dataConn.send({ type: 'file-deleted', fileId });
+        showToast('File removed');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    // ---------- PeerJS Real-Time Sync + Audio/Video Call ----------
+    function getPeerIds() {
+      const room = activeStudentId;
+      const myRole = isTeacherRole() ? 'teacher' : 'student';
+      const partnerRole = isTeacherRole() ? 'student' : 'teacher';
+      return {
+        myId: `mpchat-v1-${room}-${myRole}`,
+        partnerId: `mpchat-v1-${room}-${partnerRole}`
+      };
+    }
+
+    function setP2pStatus(online) {
+      const el = document.getElementById('p2pBadge');
+      if (online) {
+        el.textContent = '● Live P2P';
+        el.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300';
+      } else {
+        el.textContent = 'Cloud Sync';
+        el.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500';
+      }
+    }
+
+    function setupDataConn(conn) {
+      dataConn = conn;
+      conn.on('open', () => setP2pStatus(true));
+      conn.on('close', () => setP2pStatus(false));
+      conn.on('data', (pkt) => {
+        if (!pkt || typeof pkt !== 'object') return;
+        if (pkt.type === 'chat-msg') appendMessageUnique(pkt.message);
+        else if (pkt.type === 'chat-file') {
+          appendMessageUnique(pkt.message);
+          if (pkt.file && !sharedFiles.some((f) => f.id === pkt.file.id)) {
+            sharedFiles.unshift(pkt.file);
+            renderFiles();
+          }
+        } else if (pkt.type === 'file-deleted') {
+          sharedFiles = sharedFiles.filter((f) => f.id !== pkt.fileId);
+          messages = messages.filter((m) => m.file_id !== pkt.fileId);
+          renderFiles();
+          renderMessages();
+        } else if (pkt.type === 'typing') {
+          const row = document.getElementById('typingRow');
+          row.classList.remove('hidden');
+          clearTimeout(typingHideTimer);
+          typingHideTimer = setTimeout(() => row.classList.add('hidden'), 2200);
+        } else if (pkt.type === 'call-ended') {
+          endCall(false);
+        }
+      });
+    }
+
+    function initPeer() {
+      if (peer) { try { peer.destroy(); } catch {} peer = null; dataConn = null; }
+      setP2pStatus(false);
+      if (!activeStudentId || typeof Peer === 'undefined') return;
+      const { myId, partnerId } = getPeerIds();
+      peer = new Peer(myId, {
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      });
+      peer.on('open', () => {
+        const conn = peer.connect(partnerId, { reliable: true });
+        setupDataConn(conn);
+      });
+      peer.on('connection', (conn) => setupDataConn(conn));
+      peer.on('call', (call) => {
+        pendingIncomingCall = call;
+        incomingCallMeta = call.metadata || { video: true };
+        document.getElementById('incomingCallText').textContent = `Incoming ${incomingCallMeta.video ? 'Video' : 'Audio'} Call from ${isTeacherRole() ? (activeStudentName || 'Student') : 'Teacher'}…`;
+        document.getElementById('incomingCallBar').classList.remove('hidden');
+      });
+      peer.on('error', () => setP2pStatus(false));
+    }
+
+    function notifyTyping() {
+      const now = Date.now();
+      if (dataConn && dataConn.open && now - lastTypingSent > 1200) {
+        lastTypingSent = now;
+        dataConn.send({ type: 'typing' });
+      }
+    }
+
+    async function startCall(withVideo) {
+      if (!activeStudentId || !peer) { showToast('Open a student chat first'); return; }
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+        const { partnerId } = getPeerIds();
+        const call = peer.call(partnerId, localStream, { metadata: { video: withVideo } });
+        attachMediaCall(call, withVideo);
+        api('/api/chat/messages', {
+          method: 'POST',
+          body: JSON.stringify({ studentId: activeStudentId, body: `${withVideo ? '📹 Video' : '📞 Audio'} call started`, msgType: 'call' })
+        }).then((d) => appendMessageUnique(d.message)).catch(() => {});
+      } catch (err) {
+        showToast(`Could not access mic/camera: ${err.message}`);
+      }
+    }
+
+    async function acceptIncomingCall(withVideo) {
+      if (!pendingIncomingCall) return;
+      document.getElementById('incomingCallBar').classList.add('hidden');
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+        pendingIncomingCall.answer(localStream);
+        attachMediaCall(pendingIncomingCall, withVideo);
+        pendingIncomingCall = null;
+      } catch (err) {
+        showToast(`Could not answer call: ${err.message}`);
+      }
+    }
+
+    function declineIncomingCall() {
+      if (pendingIncomingCall) { try { pendingIncomingCall.close(); } catch {} pendingIncomingCall = null; }
+      document.getElementById('incomingCallBar').classList.add('hidden');
+      if (dataConn && dataConn.open) dataConn.send({ type: 'call-ended' });
+    }
+
+    function attachMediaCall(call, withVideo) {
+      mediaCall = call;
+      micMuted = false;
+      camOff = !withVideo;
+      document.getElementById('activeCallPanel').classList.remove('hidden');
+      document.getElementById('videoGrid').classList.toggle('hidden', !withVideo);
+      document.getElementById('localVideo').srcObject = localStream;
+      document.getElementById('remoteVideoLabel').textContent = isTeacherRole() ? (activeStudentName || 'Student') : 'Teacher';
+      callSeconds = 0;
+      clearInterval(callTimer);
+      callTimer = setInterval(() => {
+        callSeconds++;
+        const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+        const s = String(callSeconds % 60).padStart(2, '0');
+        document.getElementById('callTimerText').textContent = `${m}:${s}`;
+      }, 1000);
+
+      call.on('stream', (remoteStream) => {
+        document.getElementById('remoteVideo').srcObject = remoteStream;
+        document.getElementById('remoteAudio').srcObject = remoteStream;
+        const hasVid = remoteStream.getVideoTracks().length > 0;
+        if (hasVid) document.getElementById('videoGrid').classList.remove('hidden');
+      });
+      call.on('close', () => endCall(false));
+    }
+
+    function toggleMic() {
+      if (!localStream) return;
+      micMuted = !micMuted;
+      localStream.getAudioTracks().forEach((t) => { t.enabled = !micMuted; });
+      document.getElementById('muteMicBtn').textContent = micMuted ? '🔇 Unmute' : '🎙️ Mute';
+    }
+
+    function toggleCam() {
+      if (!localStream) return;
+      camOff = !camOff;
+      localStream.getVideoTracks().forEach((t) => { t.enabled = !camOff; });
+      document.getElementById('toggleCamBtn').textContent = camOff ? '📷 Cam Off' : '📷 Cam';
+    }
+
+    function endCall(notifyPartner) {
+      clearInterval(callTimer);
+      if (mediaCall) { try { mediaCall.close(); } catch {} mediaCall = null; }
+      if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+      document.getElementById('activeCallPanel').classList.add('hidden');
+      document.getElementById('incomingCallBar').classList.add('hidden');
+      if (notifyPartner && dataConn && dataConn.open) dataConn.send({ type: 'call-ended' });
+    }
+
+    async function setActiveRoom(studentId, studentName) {
+      endCall(false);
+      activeStudentId = studentId || '';
+      activeStudentName = studentName || '';
+      messages = [];
+      sharedFiles = [];
+      lastCreatedAt = '';
+      updateHeader();
+      renderMessages();
+      renderFiles();
+      if (activeStudentId) {
+        await Promise.all([loadMessages(false), loadFiles()]);
+        initPeer();
+      }
+    }
+
+    window.addEventListener('message', (ev) => {
+      const d = ev.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'mathipie-theme' && d.theme) applyTheme(d.theme);
+      if (d.type === 'mathipie-chat-student' && d.studentId) {
+        setActiveRoom(d.studentId, d.studentName || '');
+      }
+    });
+
+    (async function boot() {
+      if (!authToken) {
+        document.getElementById('chatView').classList.add('hidden');
+        document.getElementById('authNotice').classList.remove('hidden');
+        document.getElementById('authNotice').textContent = 'Please sign in to Student’s Mathipie to access Chat & File Space.';
+        return;
+      }
+      try {
+        const me = await api('/api/auth/me');
+        currentUser = me.user;
+        if (!isTeacherRole()) {
+          activeStudentId = currentUser.id;
+          activeStudentName = currentUser.full_name || '';
+        }
+        updateHeader();
+        if (activeStudentId) {
+          await Promise.all([loadMessages(false), loadFiles()]);
+          initPeer();
+        } else {
+          renderMessages();
+          renderFiles();
+        }
+        pollTimer = setInterval(() => {
+          if (activeStudentId && !document.hidden) loadMessages(true);
+        }, 2500);
+      } catch (err) {
+        document.getElementById('chatView').classList.add('hidden');
+        document.getElementById('authNotice').classList.remove('hidden');
+        document.getElementById('authNotice').textContent = `Session error: ${err.message}`;
+      }
+    })();
+  </script>
+</body>
+</html>

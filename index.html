@@ -400,6 +400,13 @@
                 </span>
                 <span id="navMeetChip" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">MEET</span>
               </button>
+              <button data-nav="chat" onclick="navigate('chat')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
+                <span class="flex items-center gap-3">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  Chat &amp; Files
+                </span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">1:1</span>
+              </button>
             </div>
           </div>
 
@@ -533,6 +540,8 @@
     let cobrowserSearch = '';
     let ttStudentId = '';
     let ttSearch = '';
+    let chatStudentId = '';
+    let chatSearch = '';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const getWhiteboardRoom = (studentId) =>
       `mp-${String(studentId || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
@@ -662,6 +671,10 @@
       const ttFrame = document.getElementById('timetableFrame');
       if (ttFrame?.contentWindow) {
         ttFrame.contentWindow.postMessage({ type: 'TIMETABLE_SET_THEME', theme: next ? 'dark' : 'light' }, location.origin);
+      }
+      const chatFrame = document.getElementById('chatFrame');
+      if (chatFrame?.contentWindow) {
+        chatFrame.contentWindow.postMessage({ type: 'mathipie-theme', theme: next ? 'dark' : 'light' }, location.origin);
       }
     }
     applyTheme(localStorage.getItem('cvms12_hub_theme') === 'dark');
@@ -1068,7 +1081,7 @@
       const cards = [
         { id: 'math-pulse-I', title: 'MathPulse I', tag: '1,000 MPC / DAY', desc: 'Timed HW/CW exercises with weak-topic analysis.', url: APP_URLS.mathPulse, grad: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)', cta: 'Start Quiz', internal: false },
         { id: 'mathipie-s-AI', title: "MathiPie's AI", tag: '1,000 MPC / DAY', desc: 'Smart adaptive quizzes when assigned as HW.', url: APP_URLS.mathiPie, grad: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #ec4899 100%)', cta: 'Practice Now', internal: false },
-        { id: 'mywork-submission', title: 'Assignments', tag: '1,000 MPC / DAY', desc: 'Upload work directly & view teacher evaluations.', navTarget: 'assignments', grad: 'linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #34d399 100%)', cta: 'Open Assignments', internal: true }
+        { id: 'mywork-submission', title: 'ClassDrop (Assignments)', tag: '1,000 MPC / DAY', desc: 'Upload work directly & view teacher evaluations.', navTarget: 'assignments', grad: 'linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #34d399 100%)', cta: 'Open ClassDrop', internal: true }
       ];
 
       return `
@@ -1177,10 +1190,11 @@
       const { wallet, recentSubmissions, appStats } = dashboardData;
       const statMap = Object.fromEntries((appStats || []).map((s) => [s.app_id, s]));
       const rewardApps = [
-        { id: 'math-pulse-I', name: 'MathPulse I', desc: 'Grade 6–10 HW & CW portal with timer, pacing & weak-topic detection.', url: APP_URLS.mathPulse, grad: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)', icon: '⚡' },
-        { id: 'mathipie-s-AI', name: "MathiPie's AI", desc: 'Grade 6–8 smart math quiz generator with instant step-by-step grading.', url: APP_URLS.mathiPie, grad: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #ec4899 100%)', icon: '🥧' }
+        { id: 'math-pulse-I', name: 'MathPulse I', desc: 'Grade 6–10 HW & CW portal with timer, pacing & weak-topic detection.', url: APP_URLS.mathPulse, grad: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)', icon: '⚡', internal: false, cta: 'Launch App →' },
+        { id: 'mathipie-s-AI', name: "MathiPie's AI", desc: 'Grade 6–8 smart math quiz generator with instant step-by-step grading.', url: APP_URLS.mathiPie, grad: 'linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #ec4899 100%)', icon: '🥧', internal: false, cta: 'Launch App →' },
+        { id: 'mywork-submission', name: 'ClassDrop', desc: '3rd homework category — upload worksheets & PDFs for teacher grading.', navTarget: 'assignments', grad: 'linear-gradient(135deg, #064e3b 0%, #0d9488 60%, #34d399 100%)', icon: '📁', internal: true, cta: 'Open ClassDrop →' }
       ];
-      const quizSubs = recentSubmissions.filter((s) => !EXCLUDED_REWARD_APPS.has(s.app_id) && s.app_id !== 'mywork-submission');
+      const quizSubs = recentSubmissions.filter((s) => !EXCLUDED_REWARD_APPS.has(s.app_id));
       const byApp = wallet.dailyByApp || {};
       const perAppCap = Number(wallet.perAppDailyCap || 1000);
       const dailyPct = Math.min(100, Math.round(((wallet.dailyMpcTotal || 0) / Math.max(1, wallet.dailyGlobalCap || 3000)) * 100));
@@ -1208,8 +1222,8 @@
             </div>
           </div>
 
-          <!-- Two Linked Reward Apps -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Three Homework & Reward Categories -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
             ${rewardApps.map((a) => {
               const st = statMap[a.id];
               return `
@@ -1225,7 +1239,9 @@
                     <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${esc(a.desc)}</p>
                     <div class="flex items-center justify-between text-xs">
                       <span class="font-semibold text-slate-600 dark:text-slate-300 tabular-nums">${st ? `${st.attempts} attempts • ${st.avg_pct}% avg` : 'No attempts yet'}</span>
-                      <a href="${a.url}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition">Launch App →</a>
+                      ${a.internal
+                        ? `<button type="button" onclick="navigate('${esc(a.navTarget)}')" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold transition">${esc(a.cta)}</button>`
+                        : `<a href="${a.url}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition">${esc(a.cta)}</a>`}
                     </div>
                   </div>
                 </article>`;
@@ -1634,6 +1650,90 @@
       updateSidebarBadges();
       renderCurrentView();
       showToast(open ? 'CoBrowser opened for you & student!' : 'CoBrowser closed for both.');
+    }
+
+    function renderChatView() {
+      const u = hub.getUser() || {};
+      const isT = hub.isTeacher();
+      const students = teacherData?.students || [];
+      if (isT) {
+        if (!students.length) {
+          return `
+            <div class="view-fade bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
+              <div class="text-3xl">💬</div>
+              <h3 class="text-base font-bold">No Registered Students Yet</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Once students register, you can chat, call, and share files 1-on-1 with each student here.</p>
+            </div>`;
+        }
+        if (!chatStudentId || !students.some((s) => s.student_id === chatStudentId)) {
+          chatStudentId = students[0].student_id;
+        }
+      }
+      const activeStudent = isT ? students.find((s) => s.student_id === chatStudentId) : null;
+      const targetStudentId = isT ? activeStudent.student_id : u.id;
+      const targetStudentName = isT ? (activeStudent.full_name || 'Student') : (u.fullName || 'Student');
+      const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      const token = encodeURIComponent(hub.token || localStorage.getItem('cvms12_hub_token') || '');
+      const chatUrl = `./chat.html?studentId=${encodeURIComponent(targetStudentId)}&studentName=${encodeURIComponent(targetStudentName)}&theme=${theme}#token=${token}`;
+
+      const q = chatSearch.trim().toLowerCase();
+      const filtered = isT
+        ? students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q))
+        : [];
+
+      return `
+        <div class="view-fade space-y-3">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg shrink-0">💬</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${isT ? `Chat &amp; Files with ${esc(activeStudent.full_name)}` : 'Teacher Chat, Call &amp; File Space'}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Real-time chat, audio/video call &amp; shared files synced with your login</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${isT ? `
+                <input id="chatStudentSearch" type="text" value="${esc(chatSearch)}" oninput="filterChatStudents(this.value)" placeholder="Filter student…" class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                <select id="chatStudentSelect" onchange="selectChatStudent(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                  ${(filtered.length ? filtered : students).map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === chatStudentId ? 'selected' : ''}>${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('')}
+                </select>
+              ` : ''}
+              <button onclick="toggleContainerFullscreen('chatContainer')" title="Full Screen" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition flex items-center gap-1">⛶ <span class="hidden sm:inline">Full Screen</span></button>
+            </div>
+          </div>
+
+          <div id="chatContainer" class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900" style="height: calc(100vh - 220px); min-height: 580px;">
+            <iframe
+              id="chatFrame"
+              src="${esc(chatUrl)}"
+              title="Chat and File Space"
+              class="w-full h-full border-0"
+              allow="camera; microphone; autoplay; clipboard-read; clipboard-write"
+              allowfullscreen>
+            </iframe>
+          </div>
+        </div>`;
+    }
+
+    function selectChatStudent(id) {
+      chatStudentId = id;
+      const st = (teacherData?.students || []).find((s) => s.student_id === id);
+      const frame = document.getElementById('chatFrame');
+      if (frame?.contentWindow && st) {
+        frame.contentWindow.postMessage({ type: 'mathipie-chat-student', studentId: st.student_id, studentName: st.full_name || 'Student' }, location.origin);
+      } else {
+        renderCurrentView();
+      }
+    }
+
+    function filterChatStudents(val) {
+      chatSearch = val;
+      const sel = document.getElementById('chatStudentSelect');
+      if (!sel || !teacherData?.students) return;
+      const q = val.trim().toLowerCase();
+      const filtered = teacherData.students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q));
+      const list = filtered.length ? filtered : teacherData.students;
+      sel.innerHTML = list.map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === chatStudentId ? 'selected' : ''}>${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('');
     }
 
     function renderReportsView() {
@@ -2241,13 +2341,14 @@
       home: { title: 'Home', sub: 'Monthly attendance, rewards & daily progress ☀️', render: renderHomeView },
       timetable: { title: 'Time-Table', sub: 'Login-synced class schedule, calendar & trainer availability', render: () => renderTimetableView(false) },
       loop: { title: 'Loop Request', sub: 'Request a 1:1 session (same month, 1+ day in advance)', render: () => renderTimetableView(true) },
-      quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I & MathiPie's AI — 1,000 MPC (₹10) on 100% HW", render: renderQuizzesRewardsView },
+      quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I, MathiPie's AI & ClassDrop — 1,000 MPC (₹10) on 100% HW", render: renderQuizzesRewardsView },
       assignments: { title: 'Assignments', sub: 'Upload work & download docs — 1,000 MPC (₹10) on teacher-evaluated 100%', render: renderAssignmentsView },
       xp: { title: 'Total XP Earned', sub: 'Doubling XP (max 5 levels/day) • Resets 1st of month', render: renderXpView },
       library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (no XP/MPC)', render: renderLibraryView },
       cobrowser: { title: 'CoBrowser Live', sub: 'Auto-synced 1-on-1 shared browser, games & tabs (teacher controlled)', render: renderCoBrowserView },
       whiteboard: { title: 'Live Whiteboard', sub: 'Private 1-on-1 real-time board synced with your login (auto-saved)', render: renderWhiteboardView },
       meet: { title: 'Live Session', sub: '1-on-1 video call, screen sharing & virtual backgrounds', render: renderMeetView },
+      chat: { title: 'Chat & Files', sub: '1-on-1 real-time chat, audio/video call & file sharing space', render: renderChatView },
       reports: { title: 'Reports & Focus', sub: 'Cross-app accuracy & weak-topic recommendations', render: renderReportsView },
       account: { title: 'My Account', sub: 'Profile & reward rule summary', render: renderAccountView },
       teacher: { title: 'Teacher Console', sub: 'Class reports, assignments & reward approvals', render: renderTeacherView }
