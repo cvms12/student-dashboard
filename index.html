@@ -580,11 +580,49 @@
       const updated = Number(ses.updatedAt || 0);
       return updated > 0 && Date.now() - updated < 15 * 60 * 1000;
     };
+    const TIMEZONE_OPTIONS = [
+      { id: 'Asia/Kolkata', label: 'India (IST — Asia/Kolkata)' },
+      { id: 'America/New_York', label: 'US Eastern (America/New_York)' },
+      { id: 'America/Chicago', label: 'US Central (America/Chicago)' },
+      { id: 'America/Denver', label: 'US Mountain (America/Denver)' },
+      { id: 'America/Los_Angeles', label: 'US Pacific (America/Los_Angeles)' },
+      { id: 'America/Toronto', label: 'Canada (America/Toronto)' },
+      { id: 'Europe/London', label: 'UK (Europe/London)' },
+      { id: 'Europe/Berlin', label: 'Central Europe (Europe/Berlin)' },
+      { id: 'Asia/Dubai', label: 'UAE (Asia/Dubai)' },
+      { id: 'Asia/Singapore', label: 'Singapore (Asia/Singapore)' },
+      { id: 'Australia/Sydney', label: 'Australia (Australia/Sydney)' },
+      { id: 'Asia/Tokyo', label: 'Japan (Asia/Tokyo)' },
+      { id: 'UTC', label: 'UTC' }
+    ];
+    const getSelectedTimezone = () => {
+      const saved = localStorage.getItem('cvms12_user_timezone');
+      if (saved) return saved;
+      const cloudTz = dashboardData?.sharedState?.preferences?.timezone?.timezone;
+      if (cloudTz) {
+        try { localStorage.setItem('cvms12_user_timezone', cloudTz); } catch {}
+        return cloudTz;
+      }
+      return dashboardData?.sharedState?.timetable?.config?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+    };
+    async function setSelectedTimezone(tz) {
+      if (!tz) return;
+      try { localStorage.setItem('cvms12_user_timezone', tz); } catch {}
+      const ttFrame = document.getElementById('timetableFrame');
+      if (ttFrame?.contentWindow) {
+        ttFrame.contentWindow.postMessage({ type: 'TIMETABLE_SET_TIMEZONE', timezone: tz }, location.origin);
+      }
+      renderCurrentView();
+      showToast(`Timezone set to ${tz}`);
+      try { await hub.saveState('preferences', 'timezone', { timezone: tz }); } catch {}
+    }
+
     const getHomeUpcomingClasses24h = () => {
       const cfg = dashboardData?.sharedState?.timetable?.config;
       const schedule = cfg?.schedule;
       if (!Array.isArray(schedule) || !schedule.length) return [];
-      const tz = cfg.timezone || 'Asia/Kolkata';
+      const sourceTz = cfg.timezone || 'Asia/Kolkata';
+      const displayTz = getSelectedTimezone();
       const pad2 = (n) => String(n).padStart(2, '0');
       const toUtc = (dateStr, timeStr) => {
         const [y, m, d] = String(dateStr).split('-').map(Number);
@@ -593,7 +631,7 @@
         let guess = target;
         for (let i = 0; i < 3; i++) {
           const parts = new Intl.DateTimeFormat('en-US', {
-            timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+            timeZone: sourceTz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
           }).formatToParts(new Date(guess));
           const v = {};
           parts.forEach((p) => { v[p.type] = p.value; });
@@ -601,6 +639,14 @@
           guess += target - rep;
         }
         return guess;
+      };
+      const fmtInDisplayTz = (ms) => {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: displayTz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(new Date(ms));
+        const v = {};
+        parts.forEach((p) => { v[p.type] = p.value; });
+        return { date: `${v.year}-${v.month}-${v.day}`, time: `${v.hour}:${v.minute}` };
       };
       const nowMs = Date.now();
       const horizonMs = nowMs + 24 * 3600 * 1000;
@@ -620,10 +666,14 @@
           if (seen.has(key)) continue;
           if (endMs >= nowMs && startMs <= horizonMs) {
             seen.add(key);
+            const dispStart = fmtInDisplayTz(startMs);
+            const dispEnd = fmtInDisplayTz(endMs);
             results.push({
               ...s,
-              date: dStr,
-              tz,
+              date: dispStart.date,
+              start: dispStart.time,
+              end: dispEnd.time,
+              tz: displayTz,
               startMs,
               endMs,
               isActive: nowMs >= startMs - 10 * 60 * 1000 && nowMs <= endMs
@@ -1139,16 +1189,30 @@
               </div>
             </div>
 
-            <div class="flex flex-col items-center shrink-0 self-start sm:self-center">
-              <div class="relative w-[76px] h-[76px]">
-                <svg class="w-full h-full -rotate-90" viewBox="0 0 72 72">
-                  <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="5.5" />
-                  <circle cx="36" cy="36" r="30" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"
-                    stroke-dasharray="${circ}" stroke-dashoffset="${offset}" />
-                </svg>
-                <div class="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums">${avg}%</div>
+            <div class="flex flex-col items-end gap-3 shrink-0 self-start sm:self-center">
+              <div class="flex items-center gap-1.5 bg-white/15 border border-white/25 rounded-xl px-2.5 py-1.5">
+                <span class="text-xs" title="Dashboard Timezone">🌐</span>
+                <select id="homeTzSelect" onchange="setSelectedTimezone(this.value)" aria-label="Select Timezone" class="bg-transparent text-white text-[11px] font-bold focus:outline-none cursor-pointer max-w-[190px]">
+                  ${(() => {
+                    const curTz = getSelectedTimezone();
+                    const opts = TIMEZONE_OPTIONS.some((o) => o.id === curTz)
+                      ? TIMEZONE_OPTIONS
+                      : [{ id: curTz, label: curTz }, ...TIMEZONE_OPTIONS];
+                    return opts.map((o) => `<option value="${esc(o.id)}" class="text-slate-900 bg-white" ${o.id === curTz ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+                  })()}
+                </select>
               </div>
-              <div class="text-[9px] font-semibold tracking-wider uppercase text-blue-100 text-center mt-1 leading-tight">Average<br/>Accuracy</div>
+              <div class="flex flex-col items-center self-end">
+                <div class="relative w-[76px] h-[76px]">
+                  <svg class="w-full h-full -rotate-90" viewBox="0 0 72 72">
+                    <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="5.5" />
+                    <circle cx="36" cy="36" r="30" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"
+                      stroke-dasharray="${circ}" stroke-dashoffset="${offset}" />
+                  </svg>
+                  <div class="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums">${avg}%</div>
+                </div>
+                <div class="text-[9px] font-semibold tracking-wider uppercase text-blue-100 text-center mt-1 leading-tight">Average<br/>Accuracy</div>
+              </div>
             </div>
           </section>
 

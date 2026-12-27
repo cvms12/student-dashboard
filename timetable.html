@@ -306,7 +306,31 @@
       if (ev.data?.type === 'TIMETABLE_SET_THEME') {
         document.documentElement.classList.toggle('dark', ev.data.theme === 'dark');
       }
+      if (ev.data?.type === 'TIMETABLE_SET_TIMEZONE' && ev.data.timezone) {
+        try { localStorage.setItem('cvms12_user_timezone', ev.data.timezone); } catch {}
+        renderAll();
+      }
     });
+
+    function getDisplayTz() {
+      return localStorage.getItem('cvms12_user_timezone') || ttConfig.timezone || 'Asia/Kolkata';
+    }
+    function formatInDisplayTz(s) {
+      const tz = getDisplayTz();
+      const dt = getClassDateTime(s);
+      if (!dt) return { date: s.date, start: s.start || '', end: s.end || '', tz };
+      const fmt = (ms) => {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(new Date(ms));
+        const v = {};
+        parts.forEach((p) => { v[p.type] = p.value; });
+        return { date: `${v.year}-${v.month}-${v.day}`, time: `${v.hour}:${v.minute}` };
+      };
+      const st = fmt(dt.startMs);
+      const en = fmt(dt.endMs);
+      return { date: st.date, start: st.time, end: en.time, tz };
+    }
 
     function getClassDateTime(s) {
       const tz = ttConfig.timezone || 'Asia/Kolkata';
@@ -368,7 +392,7 @@
       $('statPerWeek').textContent = ttConfig.classesPerWeek || 3;
       $('statMonthlyLimit').textContent = ttConfig.monthlyLimit || 14;
       $('statCurriculum').textContent = ttConfig.curriculum || 'US CC';
-      $('timezoneLabel').textContent = ttConfig.timezoneLabel || ttConfig.timezone || '';
+      $('timezoneLabel').textContent = getDisplayTz();
       $('trainerName').textContent = ttConfig.trainerName || 'Saksham';
       renderClasses();
       renderCalendar();
@@ -403,20 +427,24 @@
         $('nextClassTitle').textContent = 'Schedule pending';
         $('nextClassInfo').textContent = 'Your teacher can add weekly class slots anytime.';
       } else {
-        $('upcomingList').innerHTML = upcoming.slice(0, 7).map((s) => `
+        $('upcomingList').innerHTML = upcoming.slice(0, 7).map((s) => {
+          const d = formatInDisplayTz(s);
+          return `
           <div class="flex items-center gap-3 py-3">
             <div class="min-w-[46px] h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex flex-col items-center justify-center leading-tight">
-              <strong class="text-base">${new Date(`${s.date}T12:00:00`).getDate()}</strong>
-              <span class="text-[10px]">${new Date(`${s.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short' })}</span>
+              <strong class="text-base">${new Date(`${d.date}T12:00:00`).getDate()}</strong>
+              <span class="text-[10px]">${new Date(`${d.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short' })}</span>
             </div>
             <div class="min-w-0 flex-1">
               <div class="text-xs font-bold truncate">${safe(s.title || 'Mathematics Class')}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">${safe(formatDate(s.date))} · ${safe(s.start || '')} – ${safe(s.end || '')} (${safe(ttConfig.timezone || 'IST')})</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${safe(formatDate(d.date))} · ${safe(d.start)} – ${safe(d.end)} (${safe(d.tz)})</div>
             </div>
-          </div>`).join('');
+          </div>`;
+        }).join('');
         const next = upcoming[0];
+        const nd = formatInDisplayTz(next);
         $('nextClassTitle').textContent = next.title || `${targetStudent.grade || 'Math'} Session`;
-        $('nextClassInfo').textContent = `${formatDate(next.date)} · ${next.start || ''} – ${next.end || ''} (${ttConfig.timezone || 'IST'})`;
+        $('nextClassInfo').textContent = `${formatDate(nd.date)} · ${nd.start} – ${nd.end} (${nd.tz})`;
       }
       updateJoinButtonState();
     }
