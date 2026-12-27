@@ -232,7 +232,10 @@
           <div style="font-size:11px;color:var(--muted);">Preserved Editions &amp; 8D Mathematical Vault</div>
         </div>
       </div>
-      <a href="./index.html" class="pill">← Back to Hub Home</a>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button id="replayVoiceBtn" type="button" class="pill" style="cursor:pointer;">🔊 Welcome Voice</button>
+        <a href="./index.html" class="pill">← Back to Hub Home</a>
+      </div>
     </header>
 
     <section class="hero">
@@ -375,6 +378,44 @@
           card.style.transform = '';
         });
       });
+
+      // Futuristic female voice greeting: "Welcome to MathiPie"
+      let spokeOnce = false;
+      function speakWelcome(force = false) {
+        if (!('speechSynthesis' in window)) return;
+        if (spokeOnce && !force) return;
+        const voices = window.speechSynthesis.getVoices();
+        const pickFemale = (list) =>
+          list.find((v) => /google.*female|aria|jenny|samantha|victoria|zira|karen|serena|natural.*en/i.test(v.name) && /^en/i.test(v.lang)) ||
+          list.find((v) => /female/i.test(v.name) && /^en/i.test(v.lang)) ||
+          list.find((v) => /^en/i.test(v.lang));
+        const u = new SpeechSynthesisUtterance('Welcome to Mathi Pie');
+        const chosen = pickFemale(voices);
+        if (chosen) u.voice = chosen;
+        u.lang = chosen?.lang || 'en-US';
+        u.pitch = 1.15;
+        u.rate = 0.95;
+        u.volume = 0.95;
+        u.onstart = () => { spokeOnce = true; };
+        try {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+        } catch {}
+      }
+
+      if ('speechSynthesis' in window) {
+        if (window.speechSynthesis.getVoices().length) {
+          speakWelcome(false);
+        } else {
+          window.speechSynthesis.addEventListener('voiceschanged', () => speakWelcome(false), { once: true });
+          setTimeout(() => speakWelcome(false), 350);
+        }
+      }
+      // Fallback if browser autoplay policy requires a user gesture
+      const unlockVoice = () => { if (!spokeOnce) speakWelcome(false); };
+      window.addEventListener('pointerdown', unlockVoice, { once: true, passive: true });
+      window.addEventListener('keydown', unlockVoice, { once: true, passive: true });
+      document.getElementById('replayVoiceBtn')?.addEventListener('click', () => speakWelcome(true));
     })();
   </script>
 </body>
