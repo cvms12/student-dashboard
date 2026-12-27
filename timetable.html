@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time-Table — Student's Mathipie</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; margin: 0; }
+    .hero-grad { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #4f46e5 100%); }
+    .cal-day { min-height: 54px; }
+  </style>
+</head>
+<body class="bg-[#f4f7fc] dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen">
+
+  <main id="ttRoot" class="hidden max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
+    <!-- Top Header -->
+    <div class="hero-grad rounded-2xl p-5 sm:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15">Student's Mathipie • Time-Table</span>
+        <h1 id="welcomeTitle" class="text-xl sm:text-2xl font-extrabold mt-2">Your Learning Schedule</h1>
+        <p id="welcomeSubtitle" class="text-xs sm:text-sm text-blue-100 mt-0.5">Live schedule synced with your account.</p>
+      </div>
+      <div class="flex items-center gap-3 bg-white/10 border border-white/20 rounded-2xl px-4 py-2.5 shrink-0">
+        <div id="avatarBadge" class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center font-extrabold text-sm">π</div>
+        <div>
+          <div id="studentName" class="text-sm font-bold leading-tight">Student</div>
+          <div id="studentGrade" class="text-[11px] text-blue-100">Mathematics</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Programme Notice + 3 Stats -->
+    <div class="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/70 px-4 py-3 text-xs text-blue-900 dark:text-blue-200">
+      <b>Programme Information:</b> <span id="noticeText">Three one-to-one mathematics sessions per week, with a maximum of 14 classes per month.</span>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3 sm:gap-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">Classes / week</div>
+        <div id="statPerWeek" class="text-2xl font-extrabold mt-1">3</div>
+        <div class="text-[11px] text-slate-400">Individual 1:1 sessions</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">Monthly limit</div>
+        <div id="statMonthlyLimit" class="text-2xl font-extrabold mt-1">14</div>
+        <div class="text-[11px] text-slate-400">Per student</div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">Curriculum</div>
+        <div id="statCurriculum" class="text-lg sm:text-xl font-extrabold mt-1.5 text-indigo-600 dark:text-indigo-400">US CC</div>
+        <div class="text-[11px] text-slate-400">Mathematics</div>
+      </div>
+    </div>
+
+    <!-- Teacher-Only Schedule Editor (hidden from students!) -->
+    <section id="teacherEditor" class="hidden bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/70 rounded-2xl p-5 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-indigo-700 dark:text-indigo-300">🛠️ Teacher Schedule Editor</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Add or remove weekly classes &amp; trainer availability for this student. Changes sync instantly.</p>
+        </div>
+        <button id="saveScheduleBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">Save Time-Table</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1">Curriculum</label>
+          <input id="edCurriculum" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" placeholder="US CC / CBSE" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1">Classes / Week</label>
+          <input id="edPerWeek" type="number" min="1" max="14" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1">Monthly Limit</label>
+          <input id="edMonthlyLimit" type="number" min="1" max="60" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1">Timezone</label>
+          <select id="edTimezone" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+            <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+            <option value="America/New_York">America/New_York (EST/EDT)</option>
+            <option value="America/Los_Angeles">America/Los_Angeles (PST/PDT)</option>
+            <option value="Europe/London">Europe/London (GMT/BST)</option>
+            <option value="UTC">UTC</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Add Class Row -->
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+        <select id="edDay" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+          <option value="Monday">Every Monday</option>
+          <option value="Tuesday">Every Tuesday</option>
+          <option value="Wednesday">Every Wednesday</option>
+          <option value="Thursday">Every Thursday</option>
+          <option value="Friday">Every Friday</option>
+          <option value="Saturday">Every Saturday</option>
+          <option value="Sunday">Every Sunday</option>
+          <option value="">Specific Date →</option>
+        </select>
+        <input id="edDate" type="date" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <input id="edStart" type="time" value="18:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <input id="edEnd" type="time" value="19:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <input id="edTitle" placeholder="Topic (e.g. Algebra)" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <button id="addClassBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">+ Add Class</button>
+      </div>
+      <div id="edScheduleChips" class="flex flex-wrap gap-2 text-xs"></div>
+
+      <!-- Add Trainer Availability Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+        <input id="edAvailDay" placeholder="Days (e.g. Tue / Thu)" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <input id="edAvailTime" placeholder="Time (e.g. 6:00 PM – 8:00 PM)" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <input id="edAvailStatus" value="Available" placeholder="Status" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <button id="addAvailBtn" type="button" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer">+ Add Availability</button>
+      </div>
+      <div id="edAvailChips" class="flex flex-wrap gap-2 text-xs"></div>
+    </section>
+
+    <!-- Main 12-Col Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Next Class + Upcoming Classes -->
+      <section class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold">Next Online Class</h2>
+          <span class="text-xs text-slate-400">Mathipie Meet</span>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900 dark:bg-slate-800 text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 id="nextClassTitle" class="text-base font-extrabold">Schedule pending</h3>
+            <p id="nextClassInfo" class="text-xs text-slate-300 mt-1">Your next class details will appear here.</p>
+          </div>
+          <button id="joinClassBtn" type="button" class="shrink-0 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer">Join Now →</button>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold">Upcoming Classes</h2>
+            <span id="upcomingCount" class="text-xs text-slate-400">0 upcoming</span>
+          </div>
+          <div id="upcomingList" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+        </div>
+      </section>
+
+      <!-- Learning Calendar -->
+      <section class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-bold">Learning Calendar</h2>
+          <div class="flex items-center gap-1.5">
+            <button id="prevMonth" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold cursor-pointer">‹</button>
+            <strong id="monthLabel" class="text-xs min-w-[78px] text-center"></strong>
+            <button id="nextMonth" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold cursor-pointer">›</button>
+          </div>
+        </div>
+
+        <div id="calendar" class="grid grid-cols-7 gap-1.5"></div>
+
+        <div class="flex items-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+          <span><span class="text-blue-600">●</span> Upcoming</span>
+          <span><span class="text-emerald-600">●</span> Class is over</span>
+        </div>
+
+        <div id="calendarMessage" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
+          Select a highlighted date to view class details.
+        </div>
+      </section>
+
+      <!-- Trainer Availability -->
+      <section class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold">Trainer Availability</h2>
+          <span id="timezoneLabel" class="text-xs text-slate-400"></span>
+        </div>
+        <div id="availability" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        <p class="text-[11px] text-slate-400">Availability options are not confirmed class bookings.</p>
+      </section>
+
+      <!-- Your Trainer -->
+      <section class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+        <h2 class="text-base font-bold">Your Trainer</h2>
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 flex items-center justify-center font-extrabold">S</div>
+          <div>
+            <div id="trainerName" class="text-sm font-bold">Saksham</div>
+            <div class="text-xs text-slate-400">Mathematics Trainer</div>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Personalised 1-on-1 mathematics sessions synced directly with Student's Mathipie.
+        </p>
+        <a href="mailto:collabs.vms@gmail.com?subject=Math%20Programme%20Support" class="block w-full text-center py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 transition">Contact Support</a>
+      </section>
+    </div>
+  </main>
+
+  <script src="./sdk/platform-sdk.js?v=20261227f"></script>
+  <script>
+    const hub = window.CVMS12Hub;
+    const params = new URLSearchParams(location.search);
+    const isEmbedded = window.self !== window.top;
+    if (params.get('theme') === 'dark' || localStorage.getItem('cvms12_hub_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const safe = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (n) => String(n).padStart(2, '0');
+    const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const formatDate = (val) => new Date(`${val}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+    let ttConfig = {
+      curriculum: 'US CC',
+      classesPerWeek: 3,
+      monthlyLimit: 14,
+      timezone: 'Asia/Kolkata',
+      timezoneLabel: 'IST (India)',
+      trainerName: 'Saksham',
+      schedule: [],
+      availability: [
+        { day: 'Mon / Wed / Fri', time: '6:00 PM – 8:00 PM', status: 'Available' },
+        { day: 'Tue / Thu', time: '5:30 PM – 7:30 PM', status: 'Available' }
+      ]
+    };
+    let targetStudent = { id: '', fullName: 'Student', grade: 'Mathematics' };
+    let calendarMonth = new Date();
+    let selectedCalendarDate = null;
+
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== location.origin) return;
+      if (ev.data?.type === 'TIMETABLE_SET_THEME') {
+        document.documentElement.classList.toggle('dark', ev.data.theme === 'dark');
+      }
+    });
+
+    function getClassDateTime(s) {
+      const tz = ttConfig.timezone || 'Asia/Kolkata';
+      const [year, month, day] = s.date.split('-').map(Number);
+      const [hour, minute] = (s.start || '00:00').split(':').map(Number);
+      const target = Date.UTC(year, month - 1, day, hour, minute);
+      let guess = target;
+      for (let i = 0; i < 3; i++) {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).formatToParts(new Date(guess));
+        const val = {};
+        parts.forEach((p) => { val[p.type] = p.value; });
+        const rep = Date.UTC(Number(val.year), Number(val.month) - 1, Number(val.day), Number(val.hour), Number(val.minute));
+        guess += target - rep;
+      }
+      return new Date(guess);
+    }
+    const getClassEndDateTime = (s) => getClassDateTime({ ...s, start: s.end || s.start });
+    const getClassStatus = (s) => (getClassEndDateTime(s) <= new Date() ? 'elapsed' : 'upcoming');
+
+    function getOccurrences(startDate, endDate) {
+      const schedules = ttConfig.schedule || [];
+      const out = [];
+      const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const cur = new Date(startDate); cur.setHours(12, 0, 0, 0);
+      const last = new Date(endDate); last.setHours(12, 0, 0, 0);
+      while (cur <= last) {
+        const key = dateKey(cur);
+        const dayName = weekdays[cur.getDay()];
+        schedules.forEach((s) => {
+          if (s.date && s.date === key) out.push({ ...s, date: key });
+          else if (s.day && s.day.toLowerCase() === dayName.toLowerCase()) out.push({ ...s, date: key });
+        });
+        cur.setDate(cur.getDate() + 1);
+      }
+      return out.sort((a, b) => getClassDateTime(a) - getClassDateTime(b));
+    }
+
+    function getMonthOccurrences() {
+      const y = calendarMonth.getFullYear(), m = calendarMonth.getMonth();
+      return getOccurrences(new Date(y, m, 1), new Date(y, m + 1, 0));
+    }
+
+    function getUpcoming() {
+      const now = new Date();
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const end = new Date(today); end.setDate(end.getDate() + 60);
+      return getOccurrences(today, end).filter((s) => getClassEndDateTime(s) > now);
+    }
+
+    function renderAll() {
+      const name = targetStudent.fullName || 'Student';
+      $('welcomeTitle').textContent = `Hello, ${name}!`;
+      $('welcomeSubtitle').textContent = `Your ${targetStudent.grade || 'Mathematics'} learning schedule.`;
+      $('studentName').textContent = name;
+      $('studentGrade').textContent = `${targetStudent.grade || 'Math'} • ${ttConfig.curriculum || 'US CC'}`;
+      $('avatarBadge').textContent = name.charAt(0).toUpperCase();
+      $('statPerWeek').textContent = ttConfig.classesPerWeek || 3;
+      $('statMonthlyLimit').textContent = ttConfig.monthlyLimit || 14;
+      $('statCurriculum').textContent = ttConfig.curriculum || 'US CC';
+      $('timezoneLabel').textContent = ttConfig.timezoneLabel || ttConfig.timezone || '';
+      $('trainerName').textContent = ttConfig.trainerName || 'Saksham';
+      renderClasses();
+      renderCalendar();
+      renderAvailability();
+      if (hub.isTeacher()) renderTeacherEditor();
+    }
+
+    function renderClasses() {
+      const upcoming = getUpcoming();
+      $('upcomingCount').textContent = `${upcoming.length} upcoming`;
+      if (!upcoming.length) {
+        $('upcomingList').innerHTML = `<div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-400">No upcoming classes scheduled yet.</div>`;
+        $('nextClassTitle').textContent = 'Schedule pending';
+        $('nextClassInfo').textContent = 'Your teacher can add weekly class slots anytime.';
+      } else {
+        $('upcomingList').innerHTML = upcoming.slice(0, 7).map((s) => `
+          <div class="flex items-center gap-3 py-3">
+            <div class="min-w-[46px] h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex flex-col items-center justify-center leading-tight">
+              <strong class="text-base">${new Date(`${s.date}T12:00:00`).getDate()}</strong>
+              <span class="text-[10px]">${new Date(`${s.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short' })}</span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold truncate">${safe(s.title || 'Mathematics Class')}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${safe(formatDate(s.date))} · ${safe(s.start || '')} – ${safe(s.end || '')} (${safe(ttConfig.timezone || 'IST')})</div>
+            </div>
+          </div>`).join('');
+        const next = upcoming[0];
+        $('nextClassTitle').textContent = next.title || `${targetStudent.grade || 'Math'} Session`;
+        $('nextClassInfo').textContent = `${formatDate(next.date)} · ${next.start || ''} – ${next.end || ''} (${ttConfig.timezone || 'IST'})`;
+      }
+    }
+
+    function renderCalendar() {
+      const y = calendarMonth.getFullYear(), m = calendarMonth.getMonth();
+      $('monthLabel').textContent = calendarMonth.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      const first = new Date(y, m, 1), start = (first.getDay() + 6) % 7;
+      const total = new Date(y, m + 1, 0).getDate(), prevTotal = new Date(y, m, 0).getDate();
+      const classMap = {};
+      getMonthOccurrences().forEach((s) => { (classMap[s.date] = classMap[s.date] || []).push(s); });
+      const today = dateKey(new Date());
+
+      let out = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div class="text-center text-[10px] font-bold text-slate-400 py-1.5">${d}</div>`).join('');
+      for (let i = 0; i < 42; i++) {
+        let day, date, other = false;
+        if (i < start) { day = prevTotal - start + i + 1; date = new Date(y, m - 1, day); other = true; }
+        else if (i >= start + total) { day = i - start - total + 1; date = new Date(y, m + 1, day); other = true; }
+        else { day = i - start + 1; date = new Date(y, m, day); }
+        const key = dateKey(date), classes = classMap[key] || [];
+        const hasUpcoming = classes.some((s) => getClassStatus(s) === 'upcoming');
+        const allElapsed = classes.length > 0 && !hasUpcoming;
+        const cls = allElapsed
+          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 font-bold cursor-pointer'
+          : hasUpcoming
+          ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 font-bold cursor-pointer'
+          : 'border-slate-200 dark:border-slate-800';
+        out += `<div class="cal-day rounded-lg border p-1.5 text-[11px] ${other ? 'opacity-35' : ''} ${key === today ? 'ring-2 ring-blue-500' : ''} ${selectedCalendarDate === key ? 'outline outline-2 outline-indigo-500' : ''} ${cls}" ${classes.length ? `data-date="${key}"` : ''}>
+          ${day}${classes.length ? `<span class="block w-1.5 h-1.5 rounded-full mt-1.5 ${allElapsed ? 'bg-emerald-500' : 'bg-blue-600'}"></span>` : ''}
+        </div>`;
+      }
+      $('calendar').innerHTML = out;
+      $('calendar').querySelectorAll('[data-date]').forEach((cell) => {
+        cell.onclick = () => { selectedCalendarDate = cell.dataset.date; showCalendarMessage(selectedCalendarDate); renderCalendar(); };
+      });
+      if (selectedCalendarDate) showCalendarMessage(selectedCalendarDate);
+    }
+
+    function showCalendarMessage(key) {
+      const classes = getMonthOccurrences().filter((s) => s.date === key);
+      if (!classes.length) { $('calendarMessage').textContent = 'No class scheduled on this date.'; return; }
+      if (classes.every((s) => getClassStatus(s) === 'elapsed')) {
+        $('calendarMessage').innerHTML = '<strong class="text-emerald-600">Class is over.</strong>'; return;
+      }
+      $('calendarMessage').innerHTML = classes.map((s) => `<div class="mb-1"><strong>${safe(s.title || 'Mathematics Class')}</strong><br>${safe(s.start)} – ${safe(s.end)} (${safe(ttConfig.timezone || 'IST')})</div>`).join('');
+    }
+
+    function renderAvailability() {
+      const list = ttConfig.availability || [];
+      $('availability').innerHTML = list.length
+        ? list.map((s) => `<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs"><strong>${safe(s.day)} · ${safe(s.time)}</strong><div class="text-emerald-600 dark:text-emerald-400 text-[11px] mt-1">● ${safe(s.status || 'Available')}</div></div>`).join('')
+        : `<div class="text-xs text-slate-400">No availability slots listed.</div>`;
+    }
+
+    function renderTeacherEditor() {
+      $('teacherEditor').classList.remove('hidden');
+      $('edCurriculum').value = ttConfig.curriculum || 'US CC';
+      $('edPerWeek').value = ttConfig.classesPerWeek || 3;
+      $('edMonthlyLimit').value = ttConfig.monthlyLimit || 14;
+      $('edTimezone').value = ttConfig.timezone || 'Asia/Kolkata';
+
+      $('edScheduleChips').innerHTML = (ttConfig.schedule || []).map((s, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <span><b>${safe(s.day || s.date)}</b> ${safe(s.start)}–${safe(s.end)} · ${safe(s.title || 'Math')}</span>
+          <button type="button" onclick="removeSched(${idx})" class="text-rose-500 font-bold cursor-pointer">×</button>
+        </span>`).join('');
+
+      $('edAvailChips').innerHTML = (ttConfig.availability || []).map((a, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          <span><b>${safe(a.day)}</b> ${safe(a.time)}</span>
+          <button type="button" onclick="removeAvail(${idx})" class="text-rose-500 font-bold cursor-pointer">×</button>
+        </span>`).join('');
+    }
+
+    window.removeSched = (idx) => { ttConfig.schedule.splice(idx, 1); renderAll(); };
+    window.removeAvail = (idx) => { ttConfig.availability.splice(idx, 1); renderAll(); };
+
+    $('addClassBtn').onclick = () => {
+      const day = $('edDay').value, date = $('edDate').value, start = $('edStart').value, end = $('edEnd').value;
+      const title = $('edTitle').value.trim() || 'Mathematics Class';
+      if (!day && !date) return hub.showToast('Pick a weekday or specific date.');
+      ttConfig.schedule.push(date && !day ? { date, start, end, title } : { day: day || 'Monday', start, end, title });
+      $('edTitle').value = '';
+      renderAll();
+    };
+    $('addAvailBtn').onclick = () => {
+      const day = $('edAvailDay').value.trim(), time = $('edAvailTime').value.trim(), status = $('edAvailStatus').value.trim() || 'Available';
+      if (!day || !time) return hub.showToast('Enter day and time slot.');
+      ttConfig.availability.push({ day, time, status });
+      $('edAvailDay').value = ''; $('edAvailTime').value = '';
+      renderAll();
+    };
+    $('saveScheduleBtn').onclick = async () => {
+      ttConfig.curriculum = $('edCurriculum').value.trim() || 'US CC';
+      ttConfig.classesPerWeek = Math.max(1, Number($('edPerWeek').value || 3));
+      ttConfig.monthlyLimit = Math.max(1, Number($('edMonthlyLimit').value || 14));
+      ttConfig.timezone = $('edTimezone').value || 'Asia/Kolkata';
+      ttConfig.timezoneLabel = $('edTimezone').selectedOptions[0]?.textContent || ttConfig.timezone;
+      const res = await hub.teacherSaveTimetable(targetStudent.id, ttConfig);
+      if (!res.ok) return hub.showToast(res.error || 'Could not save Time-Table.');
+      hub.showToast('Time-Table saved & synced!');
+      renderAll();
+    };
+
+    $('prevMonth').onclick = () => { calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1); renderCalendar(); };
+    $('nextMonth').onclick = () => { calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1); renderCalendar(); };
+    $('joinClassBtn').onclick = () => {
+      if (isEmbedded) {
+        window.parent.postMessage({ type: 'TIMETABLE_OPEN_MEET' }, location.origin);
+      } else {
+        location.href = './index.html';
+      }
+    };
+
+    // Enforce live Hub authentication (blocks unauthenticated direct visits!)
+    (async function boot() {
+      const u = await hub.requireLogin({ appId: 'timetable' });
+      if (!u) return;
+
+      const reqStudentId = params.get('studentId');
+      const res = hub.isTeacher() && reqStudentId
+        ? await hub.teacherGetTimetable(reqStudentId)
+        : await hub.getTimetable();
+
+      if (res?.ok) {
+        if (res.student) targetStudent = res.student;
+        if (res.timetable) ttConfig = { ...ttConfig, ...res.timetable };
+      } else {
+        targetStudent = { id: u.id, fullName: u.fullName || 'Student', grade: u.grade || 'Mathematics' };
+      }
+
+      $('ttRoot').classList.remove('hidden');
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

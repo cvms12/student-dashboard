@@ -514,6 +514,13 @@
     teacherSaveCoBrowser: (studentId, value) =>
       apiFetch(`/api/teacher/cobrowser/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
 
+    // Per-student Time-Table (login-protected)
+    getTimetable: () => apiFetch('/api/timetable'),
+    teacherGetTimetable: (studentId) =>
+      apiFetch(`/api/teacher/timetable/${encodeURIComponent(studentId)}`),
+    teacherSaveTimetable: (studentId, value) =>
+      apiFetch(`/api/teacher/timetable/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
+
     // ClassDrop Native Integration (Auto Drive Folder, Files, Download, Upload)
     ensureClassDropSession: () => apiFetch('/api/classdrop/session', { method: 'POST' }),
     listClassDropFiles: (payload = {}) => apiFetch('/api/classdrop/files', { method: 'POST', body: payload }),

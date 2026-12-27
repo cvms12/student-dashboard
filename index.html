@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <script src="./sdk/platform-sdk.js?v=20261227d"></script>
+  <script src="./sdk/platform-sdk.js?v=20261227f"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
@@ -330,6 +330,12 @@
                 <span class="text-[11px] text-blue-300">↗</span>
               </a>
 
+              <!-- Time-Table (auto-synced with login, embedded + fullscreen) -->
+              <button data-nav="timetable" onclick="navigate('timetable')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                Time-Table
+              </button>
+
               <!-- 2nd: Quizzes & Rewards (MathPulse I + MathiPie's AI) -->
               <button data-nav="quizzes" onclick="navigate('quizzes')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
@@ -519,6 +525,8 @@
     let meetSearch = '';
     let cobrowserStudentId = '';
     let cobrowserSearch = '';
+    let ttStudentId = '';
+    let ttSearch = '';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const getWhiteboardRoom = (studentId) =>
       `mp-${String(studentId || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
@@ -551,6 +559,10 @@
       const wbFrame = document.getElementById('eduboardFrame');
       if (wbFrame?.contentWindow) {
         wbFrame.contentWindow.postMessage({ type: 'WHITEBOARD_SET_THEME', theme: next ? 'dark' : 'light' }, location.origin);
+      }
+      const ttFrame = document.getElementById('timetableFrame');
+      if (ttFrame?.contentWindow) {
+        ttFrame.contentWindow.postMessage({ type: 'TIMETABLE_SET_THEME', theme: next ? 'dark' : 'light' }, location.origin);
       }
     }
     applyTheme(localStorage.getItem('cvms12_hub_theme') === 'dark');
@@ -859,7 +871,7 @@
           setSyncStatus(false, err.message || 'Teacher sync error');
         }
       }
-      if (activeView && dashboardData && activeView !== 'whiteboard' && activeView !== 'meet' && activeView !== 'cobrowser') renderCurrentView();
+      if (activeView && dashboardData && activeView !== 'whiteboard' && activeView !== 'meet' && activeView !== 'cobrowser' && activeView !== 'timetable') renderCurrentView();
     }
 
     function updateSidebarBadges() {
@@ -1702,6 +1714,88 @@
         </div>`;
     }
 
+    function renderTimetableView() {
+      const isT = hub.isTeacher();
+      const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      const students = isT ? (teacherData?.students || []) : [];
+
+      if (isT) {
+        if (!students.length) {
+          return `
+            <div class="view-fade bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center space-y-2 shadow-xs">
+              <div class="text-3xl">📅</div>
+              <h3 class="text-base font-bold">No Registered Students Yet</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Once students register, you can manage each student's personal Time-Table and calendar here.</p>
+            </div>`;
+        }
+        if (!ttStudentId || !students.some((s) => s.student_id === ttStudentId)) {
+          ttStudentId = students[0].student_id;
+        }
+      }
+
+      const activeStudent = isT ? students.find((s) => s.student_id === ttStudentId) : null;
+      const ttUrl = new URL('./timetable.html', location.href);
+      ttUrl.searchParams.set('theme', theme);
+      if (isT && activeStudent) ttUrl.searchParams.set('studentId', activeStudent.student_id);
+
+      const q = ttSearch.trim().toLowerCase();
+      const filtered = isT
+        ? students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q))
+        : [];
+
+      return `
+        <div class="view-fade space-y-3">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-300 flex items-center justify-center text-lg shrink-0">📅</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-900 dark:text-white truncate">
+                  ${isT ? `Time-Table for ${esc(activeStudent.full_name)}` : 'Your Class Time-Table & Learning Calendar'}
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                  Login-protected &amp; auto-synced — ${isT ? 'edit weekly slots & availability below' : 'upcoming classes, calendar & trainer availability'}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${isT ? `
+                <input id="ttStudentSearch" type="text" value="${esc(ttSearch)}" oninput="filterTimetableStudents(this.value)" placeholder="Filter student…" class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                <select id="ttStudentSelect" onchange="selectTimetableStudent(this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                  ${(filtered.length ? filtered : students).map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === ttStudentId ? 'selected' : ''}>${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('')}
+                </select>
+              ` : ''}
+              <button onclick="toggleContainerFullscreen('timetableContainer')" title="Full Screen" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition flex items-center gap-1">⛶ <span class="hidden sm:inline">Full Screen</span></button>
+              <a href="${esc(ttUrl.toString())}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition whitespace-nowrap">Pop Out ↗</a>
+            </div>
+          </div>
+
+          <div id="timetableContainer" class="rounded-2xl overflow-hidden border border-slate-200/80 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-950" style="height: calc(100vh - 220px); min-height: 600px;">
+            <iframe
+              id="timetableFrame"
+              src="${esc(ttUrl.toString())}"
+              class="w-full h-full border-0 block"
+              title="Student's Mathipie Time-Table"
+            ></iframe>
+          </div>
+        </div>`;
+    }
+
+    function selectTimetableStudent(studentId) {
+      ttStudentId = studentId;
+      renderCurrentView();
+    }
+
+    function filterTimetableStudents(val) {
+      ttSearch = val;
+      const sel = document.getElementById('ttStudentSelect');
+      if (!sel || !teacherData?.students) return;
+      const q = val.trim().toLowerCase();
+      const filtered = teacherData.students.filter((s) => !q || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(q));
+      const list = filtered.length ? filtered : teacherData.students;
+      sel.innerHTML = list.map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === ttStudentId ? 'selected' : ''}>${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('');
+    }
+
     function renderWhiteboardView() {
       const u = hub.getUser() || {};
       const isT = hub.isTeacher();
@@ -1949,6 +2043,15 @@
         return;
       }
 
+      const ttFrame = document.getElementById('timetableFrame');
+      if (ttFrame && event.source === ttFrame.contentWindow) {
+        if (msg.type === 'TIMETABLE_OPEN_MEET') {
+          if (hub.isTeacher() && ttStudentId) openStudentMeet(ttStudentId);
+          else navigate('meet');
+        }
+        return;
+      }
+
       const meetFrame = document.getElementById('meetFrame');
       if (meetFrame && event.source === meetFrame.contentWindow) {
         if (msg.type === 'MEET_OPEN_WHITEBOARD') {
@@ -1991,6 +2094,7 @@
 
     const VIEW_META = {
       home: { title: 'Home', sub: 'Monthly attendance, rewards & daily progress ☀️', render: renderHomeView },
+      timetable: { title: 'Time-Table', sub: 'Login-synced class schedule, calendar & trainer availability', render: renderTimetableView },
       quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I & MathiPie's AI — 1,000 MPC (₹10) on 100% HW", render: renderQuizzesRewardsView },
       assignments: { title: 'Assignments', sub: 'Upload work & download docs — 1,000 MPC (₹10) on teacher-evaluated 100%', render: renderAssignmentsView },
       xp: { title: 'Total XP Earned', sub: 'Doubling XP (max 5 levels/day) • Resets 1st of month', render: renderXpView },
