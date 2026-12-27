@@ -377,6 +377,24 @@
       if (hub.isTeacher()) renderTeacherEditor();
     }
 
+    function updateJoinButtonState() {
+      const btn = $('joinClassBtn');
+      if (!btn) return;
+      const upcoming = getUpcoming();
+      const next = upcoming[0];
+      let isGreen = false;
+      if (next) {
+        const nowMs = Date.now();
+        const startMs = getClassDateTime(next).getTime();
+        const endMs = getClassEndDateTime(next).getTime();
+        isGreen = nowMs >= startMs - 10 * 60 * 1000 && nowMs <= endMs;
+      }
+      btn.className = isGreen
+        ? 'shrink-0 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold ring-4 ring-emerald-500/30 animate-pulse transition cursor-pointer'
+        : 'shrink-0 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer';
+      btn.textContent = isGreen ? '● Join Now →' : 'Join Now →';
+    }
+
     function renderClasses() {
       const upcoming = getUpcoming();
       $('upcomingCount').textContent = `${upcoming.length} upcoming`;
@@ -400,6 +418,7 @@
         $('nextClassTitle').textContent = next.title || `${targetStudent.grade || 'Math'} Session`;
         $('nextClassInfo').textContent = `${formatDate(next.date)} · ${next.start || ''} – ${next.end || ''} (${ttConfig.timezone || 'IST'})`;
       }
+      updateJoinButtonState();
     }
 
     function renderCalendar() {
@@ -620,6 +639,7 @@
 
         $('ttRoot').classList.remove('hidden');
         renderAll();
+        setInterval(updateJoinButtonState, 15000);
         if (params.get('section') === 'loop') {
           setTimeout(() => $('loopRequestSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
         }
