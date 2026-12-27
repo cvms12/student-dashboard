@@ -1435,8 +1435,11 @@
             <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200">Assigned Tasks (${assignments.length})</h3>
             ${assignments.length ? assignments.map((a) => {
               const done = Boolean(a.latest_status);
-              const sep = a.app_url.includes('?') ? '&' : '?';
-              const launchUrl = `${a.app_url}${sep}assignmentId=${encodeURIComponent(a.id)}&fromHub=1${a.topic ? `&topic=${encodeURIComponent(a.topic)}` : ''}`;
+              const meta = (() => { try { return a.launch_params && a.launch_params.startsWith('{') ? JSON.parse(a.launch_params) : {}; } catch { return {}; } })();
+              const sep = (a.app_url || '').includes('?') ? '&' : '?';
+              const launchUrl = a.app_id === 'web-homework'
+                ? (meta.webUrl || '#')
+                : `${a.app_url}${sep}assignmentId=${encodeURIComponent(a.id)}&fromHub=1${a.topic ? `&topic=${encodeURIComponent(a.topic)}` : ''}`;
               return `
                 <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                   <div class="min-w-0">
@@ -1448,9 +1451,15 @@
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(a.app_short_name)}${a.topic ? ` • ${esc(a.topic)}` : ''}${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
                     ${a.description ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">${esc(a.description)}</div>` : ''}
                   </div>
-                  ${a.app_id === 'mywork-submission'
-                    ? `<button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Upload Above ↑</button>`
-                    : `<a href="${esc(launchUrl)}" target="_blank" rel="noopener" class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold ${done ? 'border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300' : 'bg-blue-600 hover:bg-blue-700 text-white'} transition">${done ? 'Open Again' : 'Start Assignment →'}</a>`}
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    ${meta.drivePdfUrl ? `<a href="${esc(meta.drivePdfUrl)}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition">📄 ${esc(meta.pdfName || 'Assignment PDF')} ↗</a>` : ''}
+                    ${a.app_id === 'mywork-submission'
+                      ? `<button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Upload Above ↑</button>`
+                      : a.app_id === 'web-homework'
+                      ? `${meta.webUrl ? `<a href="${esc(meta.webUrl)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition">Open Link ↗</a>` : ''}
+                         <button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Submit for Eval ↑</button>`
+                      : `<a href="${esc(launchUrl)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl text-xs font-bold ${done ? 'border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300' : 'bg-blue-600 hover:bg-blue-700 text-white'} transition">${done ? 'Open Again' : 'Start Assignment →'}</a>`}
+                  </div>
                 </div>`;
             }).join('') : `<div class="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-6 text-center text-xs text-slate-400">No teacher assignments posted yet. Use <b>Submit Your Work</b> above anytime!</div>`}
           </div>
@@ -1899,38 +1908,65 @@
     }
 
     function onTeacherAppChange(appId) {
-      const rewardEligible = !EXCLUDED_REWARD_APPS.has(appId);
       const cb = document.getElementById('taReward');
       const hint = document.getElementById('taAppHint');
-      if (cb) cb.checked = rewardEligible;
+      const cdBox = document.getElementById('taClassDropBox');
+      const webBox = document.getElementById('taWebBox');
+      if (cb) cb.checked = true;
+      if (cdBox) cdBox.classList.toggle('hidden', appId !== 'mywork-submission');
+      if (webBox) webBox.classList.toggle('hidden', appId !== 'web-homework');
       if (hint) {
-        hint.textContent = rewardEligible
-          ? '✅ Eligible for 1,000 MPC (₹10) on 100% & XP on 90%+'
-          : 'ℹ️ Practice / library tool — no MPC or XP rewards earned';
+        hint.textContent = appId === 'mywork-submission'
+          ? '📁 ClassDrop: attach PDF from device or Drive — auto-synced to target student folders.'
+          : appId === 'web-homework'
+          ? '🌐 Web Homework: assign any web link — student submits proof for teacher evaluation.'
+          : '✅ Eligible for 1,000 MPC (₹10) on 100% & XP on 90%+';
       }
     }
 
     function renderTeacherAssignView() {
       if (!teacherData) return `<div class="p-10 text-center text-sm text-slate-400">Loading Publish Assignment…</div>`;
       const students = teacherData.students || [];
-      const apps = [...(teacherData.apps || [])].sort((a, b) => Number(EXCLUDED_REWARD_APPS.has(a.id)) - Number(EXCLUDED_REWARD_APPS.has(b.id)));
+      const apps = (teacherData.apps || []).filter((a) => !EXCLUDED_REWARD_APPS.has(a.id));
       const defaultApp = apps[0]?.id || 'math-pulse-I';
-      const defaultReward = !EXCLUDED_REWARD_APPS.has(defaultApp);
 
       return `
         <div class="view-fade space-y-6">
-          ${renderTeacherShellHeader('teacher-assign', 'Publish Assignment', 'Create &amp; target homework across MathPulse I, MathiPie\'s AI, and ClassDrop.')}
+          ${renderTeacherShellHeader('teacher-assign', 'Publish Assignment', 'Create &amp; target homework across MathPulse I, MathiPie\'s AI, ClassDrop, and Web Homework.')}
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <form onsubmit="handleCreateAssignment(event)" class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs shadow-xs">
               <h3 class="text-sm font-bold">📝 Publish New Assignment</h3>
               <div>
-                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Homework Category / App *</label>
+                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Homework Category *</label>
                 <select id="taApp" required onchange="onTeacherAppChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-                  ${apps.map((a) => `<option value="${esc(a.id)}">${esc(a.icon)} ${esc(a.name)}${EXCLUDED_REWARD_APPS.has(a.id) ? ' (No Reward)' : ''}</option>`).join('')}
+                  ${apps.map((a) => `<option value="${esc(a.id)}">${esc(a.icon)} ${esc(a.name)}</option>`).join('')}
                 </select>
-                <div id="taAppHint" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">${defaultReward ? '✅ Eligible for 1,000 MPC (₹10) on 100% & XP on 90%+' : 'ℹ️ Practice / library tool — no MPC or XP rewards earned'}</div>
+                <div id="taAppHint" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">✅ Eligible for 1,000 MPC (₹10) on 100% &amp; XP on 90%+</div>
               </div>
+
+              <!-- ClassDrop PDF Options (Device Upload + Google Drive Link) -->
+              <div id="taClassDropBox" class="${defaultApp === 'mywork-submission' ? '' : 'hidden'} p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800/70 space-y-2.5">
+                <div class="font-bold text-teal-800 dark:text-teal-200">📁 ClassDrop Assignment PDF (Auto-synced to Student Drive Folder)</div>
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Upload PDF from Device (max 5 MB)</label>
+                  <input id="taPdfFile" type="file" accept=".pdf,application/pdf" class="w-full text-[11px] file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-600 file:text-white file:font-bold hover:file:bg-teal-700" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Or Paste Google Drive PDF Link</label>
+                  <input id="taDrivePdfUrl" type="url" placeholder="https://drive.google.com/file/d/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+
+              <!-- 4th Option: Web Homework Link -->
+              <div id="taWebBox" class="${defaultApp === 'web-homework' ? '' : 'hidden'} p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/70 space-y-2">
+                <div class="font-bold text-sky-800 dark:text-sky-200">🌐 Web Homework Link (Goes through Evaluation)</div>
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Web Resource / Worksheet URL *</label>
+                  <input id="taWebUrl" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+
               <div>
                 <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Assignment Title *</label>
                 <input id="taTitle" required placeholder="e.g. Chapter 4 Linear Equations HW" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
@@ -1959,7 +1995,7 @@
                   <input id="taMax" type="number" value="100" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
                 </div>
               </div>
-              <label class="flex items-center gap-2 font-semibold"><input id="taReward" type="checkbox" ${defaultReward ? 'checked' : ''} /> Eligible for 1,000 MPC (₹10) reward on 100%</label>
+              <label class="flex items-center gap-2 font-semibold"><input id="taReward" type="checkbox" checked /> Eligible for 1,000 MPC (₹10) reward on 100%</label>
 
               <!-- Assign To: All Students vs Select Specific Valid Students -->
               <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
@@ -2689,8 +2725,32 @@
       if (assignTargetMode === 'selected' && selectedAssignStudentIds.size === 0) {
         return showToast('Please select at least one student (or switch to All Students).');
       }
+      const appId = document.getElementById('taApp').value;
+      const webUrl = (document.getElementById('taWebUrl')?.value || '').trim();
+      const drivePdfUrl = (document.getElementById('taDrivePdfUrl')?.value || '').trim();
+      if (appId === 'web-homework' && !webUrl) {
+        return showToast('Please enter a Web Homework URL.');
+      }
+
+      let pdfFile = null;
+      const fileEl = document.getElementById('taPdfFile');
+      const rawFile = fileEl?.files?.[0];
+      if (appId === 'mywork-submission' && rawFile) {
+        if (rawFile.size > 5 * 1024 * 1024) {
+          return showToast('ClassDrop assignment PDF must be 5 MB or smaller.');
+        }
+        showToast(`Syncing ${rawFile.name} to student Drive folders…`);
+        const contentBase64 = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+          r.onerror = () => reject(new Error('Could not read PDF file.'));
+          r.readAsDataURL(rawFile);
+        });
+        pdfFile = { name: rawFile.name, type: rawFile.type || 'application/pdf', size: rawFile.size, contentBase64 };
+      }
+
       const res = await hub.createAssignment({
-        appId: document.getElementById('taApp').value,
+        appId,
         title: document.getElementById('taTitle').value.trim(),
         description: (document.getElementById('taDesc')?.value || '').trim(),
         topic: document.getElementById('taTopic').value.trim(),
@@ -2698,14 +2758,18 @@
         dueDate: document.getElementById('taDue').value || null,
         maxScore: Number(document.getElementById('taMax').value || 100),
         rewardEligible: document.getElementById('taReward').checked,
+        webUrl,
+        drivePdfUrl,
+        pdfFile,
         studentIds: assignTargetMode === 'selected' ? Array.from(selectedAssignStudentIds) : []
       });
       if (!res.ok) return showToast(res.error || 'Failed to publish assignment.');
-      const targetMsg = assignTargetMode === 'selected' ? `to ${selectedAssignStudentIds.size} selected student(s)!` : 'to all students!';
+      const targetMsg = assignTargetMode === 'selected' ? `to ${selectedAssignStudentIds.size} selected student(s)` : 'to all students';
+      const driveMsg = res.driveSyncedCount ? ` • Synced PDF to ${res.driveSyncedCount} Drive folder(s)` : '';
       selectedAssignStudentIds.clear();
       assignTargetMode = 'all';
       assignStudentQuery = '';
-      showToast(`Assignment published ${targetMsg}`);
+      showToast(`Assignment published ${targetMsg}${driveMsg}!`);
       loadAllData(true);
     }
 
