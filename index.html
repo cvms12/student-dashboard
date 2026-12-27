@@ -343,8 +343,13 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                 Loop Request
               </button>
+            </div>
+          </div>
 
-              <!-- 2nd: Quizzes & Rewards (MathPulse I + MathiPie's AI) -->
+          <!-- Assignments & Rewards -->
+          <div>
+            <div class="px-3 mb-2 text-[10px] font-bold tracking-wider uppercase text-slate-400/80">Assignments &amp; Rewards</div>
+            <div class="space-y-1">
               <button data-nav="quizzes" onclick="navigate('quizzes')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
@@ -353,16 +358,14 @@
                 <span id="navDailyChip" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 tabular-nums">0/5</span>
               </button>
 
-              <!-- 3rd: Assignments (synced with ClassDrop) -->
               <button data-nav="assignments" onclick="navigate('assignments')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                  Assignments
+                  ClassDrop
                 </span>
                 <span id="navPendingChip" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 tabular-nums">0</span>
               </button>
 
-              <!-- 4th: Total XP's Earned -->
               <button data-nav="xp" onclick="navigate('xp')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -1458,7 +1461,7 @@
                 <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/20">Up to 1,000 MPC (₹10) / day</span>
                 ${folderBadge}
               </div>
-              <h2 class="text-xl font-extrabold mt-2">Assignments Portal</h2>
+              <h2 class="text-xl font-extrabold mt-2">ClassDrop</h2>
               <p class="text-xs text-emerald-50/90 mt-0.5">Upload your work directly here — one login only. Teacher evaluation awards XP (90%+) &amp; MPC (100%).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -2685,7 +2688,7 @@
       timetable: { title: 'Time-Table', sub: 'Login-synced class schedule, calendar & trainer availability', render: () => renderTimetableView(false) },
       loop: { title: 'Loop Request', sub: 'Request a 1:1 session (same month, 1+ day in advance)', render: () => renderTimetableView(true) },
       quizzes: { title: 'Quizzes & Rewards', sub: "MathPulse I, MathiPie's AI & ClassDrop — 1,000 MPC (₹10) on 100% HW", render: renderQuizzesRewardsView },
-      assignments: { title: 'Assignments', sub: 'Upload work & download docs — 1,000 MPC (₹10) on teacher-evaluated 100%', render: renderAssignmentsView },
+      assignments: { title: 'ClassDrop', sub: 'Upload & annotate work — 1,000 MPC (₹10) on teacher-evaluated 100%', render: renderAssignmentsView },
       xp: { title: 'Total XP Earned', sub: 'Doubling XP (max 5 levels/day) • Resets 1st of month', render: renderXpView },
       library: { title: 'OpenMath Library', sub: 'Saved textbooks synced across devices (no XP/MPC)', render: renderLibraryView },
       cobrowser: { title: 'CoBrowser', sub: 'Auto-synced 1-on-1 shared browser, games & tabs (teacher controlled)', render: renderCoBrowserView },
