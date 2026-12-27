@@ -89,6 +89,9 @@
   <!-- Auth / Empty State -->
   <div id="authNotice" class="hidden flex-1 flex items-center justify-center p-6 text-center text-sm text-slate-500"></div>
 
+  <!-- Shared file input (accessible from both Chat and Files tabs) -->
+  <input id="fileInput" type="file" class="hidden" onchange="handleFileSelected(event)" />
+
   <!-- CHAT TAB -->
   <main id="chatView" class="flex-1 flex flex-col min-h-0">
     <div id="messagesList" class="flex-1 overflow-y-auto chat-scroll p-4 space-y-3"></div>
@@ -96,8 +99,7 @@
 
     <!-- Composer -->
     <form id="chatForm" onsubmit="handleSendMessage(event)" class="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-3 flex items-end gap-2">
-      <input id="fileInput" type="file" class="hidden" onchange="handleFileSelected(event)" />
-      <button type="button" onclick="document.getElementById('fileInput').click()" title="Share file (max 700 KB)" class="shrink-0 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">📎</button>
+      <button type="button" onclick="document.getElementById('fileInput').click()" title="Share file (max 5 MB)" class="shrink-0 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">📎</button>
       <textarea id="msgInput" rows="1" placeholder="Type a message… (Enter to send, Shift+Enter for new line)" onkeydown="handleMsgKey(event)" oninput="notifyTyping()" class="flex-1 resize-none px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-h-28"></textarea>
       <button type="submit" id="sendBtn" class="shrink-0 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">Send →</button>
     </form>
@@ -108,7 +110,7 @@
     <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-5 text-center space-y-2">
       <div class="text-2xl">📁</div>
       <div class="text-sm font-bold">Shared File Space</div>
-      <p class="text-xs text-slate-500 dark:text-slate-400">Upload notes, PDFs, screenshots, or worksheets (max 700 KB per file) synced with this chat.</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Upload notes, PDFs, screenshots, or worksheets (max 5 MB per file) synced with this chat.</p>
       <button type="button" onclick="document.getElementById('fileInput').click()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">+ Upload File</button>
     </div>
     <div id="filesList" class="space-y-2.5"></div>
@@ -410,9 +412,13 @@
     async function handleFileSelected(e) {
       const file = e.target.files?.[0];
       e.target.value = '';
-      if (!file || !activeStudentId) return;
-      if (file.size > 700 * 1024) {
-        showToast('File must be 700 KB or smaller for Chat Space.');
+      if (!file) return;
+      if (!activeStudentId) {
+        showToast('Please select a student first.');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('File must be 5 MB or smaller for Interactions.');
         return;
       }
       showToast(`Uploading ${file.name}…`);
