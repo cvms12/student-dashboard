@@ -1330,26 +1330,37 @@
         const lower = String(f.name || '').toLowerCase();
         return submittedFileNames.has(lower) || lower.endsWith('-annotated.pdf');
       };
-      const allDriveDocs = (classDropFilesState.files || []).map((f) => ({
-        ...f,
-        folderTag: f.scope === 'shared' ? 'shared' : isSubmittedDoc(f) ? 'submitted' : 'assigned'
-      }));
+      const assignedByName = {};
       const assignedPublishDocs = assignments
         .filter((a) => a.app_id === 'mywork-submission')
         .map((a) => {
           const meta = (() => { try { return a.launch_params && a.launch_params.startsWith('{') ? JSON.parse(a.launch_params) : {}; } catch { return {}; } })();
-          return {
+          const pdfName = meta.pdfName || `${a.title}.pdf`;
+          const item = {
             id: '',
             assignmentId: a.id,
             title: a.title,
-            name: meta.pdfName || `${a.title}.pdf`,
+            name: pdfName,
             scope: 'assigned',
             folderTag: 'assigned',
             done: Boolean(a.latest_status),
             drivePdfUrl: meta.drivePdfUrl || '',
             isPublishedTask: true
           };
+          assignedByName[String(pdfName).toLowerCase()] = item;
+          return item;
         });
+      const allDriveDocs = (classDropFilesState.files || []).map((f) => {
+        const lower = String(f.name || '').toLowerCase();
+        const matched = assignedByName[lower];
+        return {
+          ...f,
+          done: Boolean(matched?.done),
+          assignmentId: matched?.assignmentId || '',
+          title: matched?.title || f.name,
+          folderTag: f.scope === 'shared' ? 'shared' : isSubmittedDoc(f) ? 'submitted' : 'assigned'
+        };
+      });
       const existingAssignedNames = new Set(allDriveDocs.filter((d) => d.folderTag === 'assigned').map((d) => String(d.name || '').toLowerCase()));
       const mergedDocs = [
         ...assignedPublishDocs.filter((p) => !existingAssignedNames.has(String(p.name || '').toLowerCase())),
@@ -1457,7 +1468,7 @@
                       const isSubFolder = f.folderTag === 'submitted';
                       const isPdf = String(f.name || '').toLowerCase().endsWith('.pdf');
                       const canAnnotate = !isSubFolder && !f.done && isPdf;
-                      const tagLabel = isSubFolder ? 'Submitted (Locked)' : f.folderTag === 'shared' ? 'Shared Doc' : 'Assigned to me';
+                      const tagLabel = isSubFolder ? 'Submitted (Locked)' : f.done ? 'Assigned to me • 🔒 Submitted' : f.folderTag === 'shared' ? 'Shared Doc' : 'Assigned to me';
                       return `
                       <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-3">
                         <div class="min-w-0">
