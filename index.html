@@ -542,7 +542,9 @@
       `MPCB-${String(studentId || 'guest').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
     const isStudentMeetLive = () => {
       const ses = dashboardData?.sharedState?.meet?.session;
-      return Boolean(ses && ses.status === 'live');
+      if (!ses || ses.status !== 'live') return false;
+      const updated = Number(ses.updatedAt || 0);
+      return updated > 0 && Date.now() - updated < 15 * 60 * 1000;
     };
     const isWithinUpcomingSessionWindow = () => {
       const cfg = dashboardData?.sharedState?.timetable?.config;

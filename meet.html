@@ -511,7 +511,7 @@
     const rawCamVideo = $('rawCamVideo');
 
     let bc = null, peer = null, dataConn = null, mediaCall = null, remoteStream = null;
-    let callTimerInterval = null, reconnectTimer = null, statsTimer = null, attendanceTimer = null;
+    let callTimerInterval = null, reconnectTimer = null, statsTimer = null, attendanceTimer = null, hostKeepAliveTimer = null;
     let knockTimer = null, pendingKnockPeer = null;
     const hostPeerId = `mpmeet-v1-${state.room}-host`;
 
@@ -1510,6 +1510,12 @@
         enterCallStage();
         startSignaling();
         emitParent('MEET_SESSION_STATUS', { status: 'live', hostName: state.name, updatedAt: Date.now() });
+        clearInterval(hostKeepAliveTimer);
+        hostKeepAliveTimer = setInterval(() => {
+          if (state.inCall && state.role === 'teacher') {
+            emitParent('MEET_SESSION_STATUS', { status: 'live', hostName: state.name, updatedAt: Date.now() });
+          }
+        }, 180000);
       } else {
         state.admitted = false;
         $('lobbyView').classList.add('hidden');
@@ -1542,6 +1548,7 @@
       if (state.activeTool) setSharedTool(null, { fromRemote: true });
       state.inCall = false; state.admitted = false;
       clearInterval(callTimerInterval);
+      clearInterval(hostKeepAliveTimer);
       stopScreenShare(); stopSignaling();
       emitParent('MEET_SESSION_STATUS', { status: state.role === 'teacher' ? 'ended' : 'left', updatedAt: Date.now() });
       $('waitingRoomView').classList.add('hidden');
