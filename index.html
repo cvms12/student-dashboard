@@ -421,9 +421,32 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 My Account
               </button>
-              <button id="teacherNavBtn" data-nav="teacher" onclick="navigate('teacher')" class="hidden nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-amber-300 hover:bg-sidebarHover hover:text-white transition-all">
+            </div>
+          </div>
+
+          <!-- Main Teacher Console Section (Teacher/Admin Only) -->
+          <div id="teacherNavSection" class="hidden pt-2 border-t border-slate-700/60">
+            <div class="px-3 mb-2 text-[10px] font-bold tracking-wider uppercase text-amber-300/90 flex items-center gap-1.5">
+              <span>🛡️</span> Teacher Console
+            </div>
+            <div class="space-y-1">
+              <button data-nav="teacher" onclick="navigate('teacher')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-amber-200 hover:bg-sidebarHover hover:text-white transition-all">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                Teacher Console
+                Overview &amp; Reports
+              </button>
+              <button data-nav="teacher-assign" onclick="navigate('teacher-assign')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-amber-200 hover:bg-sidebarHover hover:text-white transition-all">
+                <span class="flex items-center gap-3">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  Publish Assignment
+                </span>
+                <span id="navPublishedAssignChip" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 tabular-nums">0</span>
+              </button>
+              <button data-nav="teacher-eval" onclick="navigate('teacher-eval')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-amber-200 hover:bg-sidebarHover hover:text-white transition-all">
+                <span class="flex items-center gap-3">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                  Evaluation &amp; Rewards
+                </span>
+                <span id="navEvalPendingChip" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 tabular-nums">0</span>
               </button>
             </div>
           </div>
@@ -885,7 +908,7 @@
       const isT = hub.isTeacher();
       document.getElementById('sidebarUserName').textContent = u.fullName || u.email || (isT ? 'Teacher' : 'Student');
       document.getElementById('sidebarUserRole').textContent = (u.role || 'student').toUpperCase();
-      document.getElementById('teacherNavBtn').classList.toggle('hidden', !isT);
+      document.getElementById('teacherNavSection').classList.toggle('hidden', !isT);
     }
 
     const mpcText = (mpc) => `${Number(mpc || 0).toLocaleString()} MPC`;
@@ -1024,6 +1047,17 @@
       const pChip = document.getElementById('navPendingChip');
       pChip.textContent = pending;
       pChip.classList.toggle('hidden', pending === 0);
+      if (hub.isTeacher() && teacherData) {
+        const pubChip = document.getElementById('navPublishedAssignChip');
+        if (pubChip) pubChip.textContent = String((teacherData.assignments || []).length);
+        const evalCount = (teacherData.pendingClassDrop || []).filter((s) => s.status !== 'graded').length
+          + (teacherData.redemptions || []).filter((r) => r.status === 'pending').length;
+        const evalChip = document.getElementById('navEvalPendingChip');
+        if (evalChip) {
+          evalChip.textContent = String(evalCount);
+          evalChip.classList.toggle('hidden', evalCount === 0);
+        }
+      }
       const mChip = document.getElementById('navMeetChip');
       if (mChip) {
         const liveNow = hub.isTeacher()
@@ -1412,6 +1446,7 @@
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.latest_status === 'graded' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400' : done ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400' : 'bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400'}">${a.latest_status === 'graded' ? `Graded ${Math.round(a.best_percentage || 0)}%` : done ? 'Submitted' : 'Pending'}</span>
                     </div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${esc(a.app_short_name)}${a.topic ? ` • ${esc(a.topic)}` : ''}${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
+                    ${a.description ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">${esc(a.description)}</div>` : ''}
                   </div>
                   ${a.app_id === 'mywork-submission'
                     ? `<button onclick="document.getElementById('cdAssignmentId').value='${esc(a.id)}';document.getElementById('cdTitle').value='${esc(a.title)}';document.getElementById('cdTitle').focus();" class="shrink-0 px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition">Upload Above ↑</button>`
@@ -1791,6 +1826,30 @@
         </div>`;
     }
 
+    function renderTeacherShellHeader(activeKey, title, subtitle) {
+      const assignCount = (teacherData?.assignments || []).length;
+      const pendingEval = (teacherData?.pendingClassDrop || []).filter((s) => s.status !== 'graded').length
+        + (teacherData?.redemptions || []).filter((r) => r.status === 'pending').length;
+      const tabs = [
+        { key: 'teacher', label: '🛡️ Overview & Reports' },
+        { key: 'teacher-assign', label: `📝 Publish Assignment (${assignCount})` },
+        { key: 'teacher-eval', label: `✅ Evaluation & Rewards${pendingEval ? ` (${pendingEval})` : ''}` }
+      ];
+      return `
+        <div class="hero-gradient rounded-2xl p-6 text-white shadow-lg space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-xl font-extrabold">${title}</h2>
+              <p class="text-xs text-blue-100 mt-1">${subtitle}</p>
+            </div>
+            <button onclick="exportTeacherCsv()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition self-start sm:self-auto">⬇ Export CSV Report</button>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            ${tabs.map((t) => `<button type="button" onclick="navigate('${t.key}')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${activeKey === t.key ? 'bg-white text-indigo-900 shadow-sm' : 'bg-white/15 hover:bg-white/25 text-white'}">${t.label}</button>`).join('')}
+          </div>
+        </div>`;
+    }
+
     function renderTeacherView() {
       if (!teacherData) return `<div class="p-10 text-center text-sm text-slate-400">Loading Teacher Console…</div>`;
       const students = teacherData.students || [];
@@ -1800,128 +1859,13 @@
 
       return `
         <div class="view-fade space-y-6">
-          <div class="hero-gradient rounded-2xl p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 class="text-xl font-extrabold">Teacher &amp; Admin Console</h2>
-              <p class="text-xs text-blue-100 mt-1">Manage assignments, approve MPC/₹ redemptions &amp; export CSV reports.</p>
-            </div>
-            <button onclick="exportTeacherCsv()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition">⬇ Export CSV Report</button>
-          </div>
+          ${renderTeacherShellHeader('teacher', 'Teacher &amp; Admin Console', 'Overview, student progress ledger, linked assignments &amp; reward approvals.')}
 
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Students</div><div class="text-2xl font-bold tabular-nums mt-1">${students.length}</div></div>
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Submissions</div><div class="text-2xl font-bold text-blue-600 tabular-nums mt-1">${totalSubs}</div></div>
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Class Avg</div><div class="text-2xl font-bold text-indigo-600 tabular-nums mt-1">${avgClass}%</div></div>
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-4"><div class="text-[11px] text-slate-400">Rewards Issued</div><div class="text-lg font-bold text-emerald-600 tabular-nums mt-1">${bothText(totalRewards)}</div></div>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <form onsubmit="handleCreateAssignment(event)" class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs shadow-xs">
-              <h3 class="text-sm font-bold">Publish New Assignment</h3>
-              <select id="taApp" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-                ${(teacherData.apps || []).map((a) => `<option value="${esc(a.id)}">${esc(a.icon)} ${esc(a.name)}</option>`).join('')}
-              </select>
-              <input id="taTitle" required placeholder="Assignment title" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-              <div class="grid grid-cols-2 gap-2">
-                <input id="taTopic" placeholder="Topic" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-                <input id="taGrade" placeholder="Grade" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <input id="taDue" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-                <input id="taMax" type="number" value="100" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-              </div>
-              <label class="flex items-center gap-2 font-semibold"><input id="taReward" type="checkbox" checked /> Eligible for 1,000 MPC (₹10) reward on 100%</label>
-
-              <!-- Assign To: All Students vs Select Specific Valid Students -->
-              <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
-                <div class="font-bold text-slate-700 dark:text-slate-200">Assign To</div>
-                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-                  <button type="button" id="assignModeAllBtn" onclick="setAssignTargetMode('all')" class="py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'all' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}">All Students (${students.length})</button>
-                  <button type="button" id="assignModePickBtn" onclick="setAssignTargetMode('selected')" class="py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'selected' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}">Select Students (<span id="selectedStudentCount">${selectedAssignStudentIds.size}</span>)</button>
-                </div>
-
-                <div id="assignStudentsPicker" class="${assignTargetMode === 'selected' ? '' : 'hidden'} space-y-2">
-                  <div class="flex items-center gap-1.5">
-                    <input type="text" id="assignStudentSearch" value="${esc(assignStudentQuery)}" oninput="filterAssignStudents(this.value)" placeholder="Search name, email or Roll No…" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]" />
-                    <button type="button" onclick="selectAllAssignStudents()" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-bold">All</button>
-                    <button type="button" onclick="clearAssignStudents()" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-bold">Clear</button>
-                  </div>
-                  <div id="assignStudentsList" class="max-h-40 overflow-y-auto space-y-1 pr-1 border border-slate-200/80 dark:border-slate-800 rounded-xl p-2 bg-slate-50/60 dark:bg-slate-950/40">
-                    ${students.length ? students.map((st) => `
-                      <label class="assign-student-row flex items-center gap-2 p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-800 cursor-pointer" data-search="${esc(`${st.full_name} ${st.email} ${st.roll_no || ''} ${st.grade || ''}`.toLowerCase())}">
-                        <input type="checkbox" class="assign-student-cb accent-blue-600 rounded" value="${esc(st.student_id)}" ${selectedAssignStudentIds.has(st.student_id) ? 'checked' : ''} onchange="toggleAssignStudent('${esc(st.student_id)}', this.checked)" />
-                        <span class="min-w-0 flex-1 truncate">
-                          <b class="text-slate-800 dark:text-slate-100">${esc(st.full_name)}</b>
-                          <span class="text-slate-400"> (${esc(st.roll_no || st.email)}${st.grade ? ` • G${esc(st.grade)}` : ''})</span>
-                        </span>
-                      </label>`).join('') : `<div class="text-center text-slate-400 py-3">No registered students yet.</div>`}
-                  </div>
-                </div>
-              </div>
-
-              <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">Publish Assignment</button>
-            </form>
-
-            <div class="lg:col-span-7 space-y-5">
-              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-                <h3 class="text-sm font-bold mb-3">Published Assignments (${(teacherData.assignments || []).length})</h3>
-                <div class="space-y-2 text-xs max-h-56 overflow-y-auto pr-1">
-                  ${(teacherData.assignments || []).length ? teacherData.assignments.map((a) => {
-                    const targets = Array.isArray(a.targetStudentIds) ? a.targetStudentIds : [];
-                    const nameMap = Object.fromEntries(students.map((st) => [st.student_id, st.full_name]));
-                    const targetLabel = targets.length
-                      ? `Assigned to: ${targets.map((id) => esc(nameMap[id] || 'Student')).join(', ')}`
-                      : 'All Students';
-                    return `
-                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                          <div class="font-bold truncate">${esc(a.app_icon)} ${esc(a.title)}</div>
-                          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">${esc(a.app_short_name)} • <b class="text-blue-600 dark:text-blue-400">${targetLabel}</b>${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
-                        </div>
-                        <button onclick="handleDeleteAssignment('${esc(a.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 font-bold hover:bg-rose-100">Remove</button>
-                      </div>`;
-                  }).join('') : `<div class="py-5 text-center text-slate-400">No active assignments published yet.</div>`}
-                </div>
-              </div>
-
-              <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-                <h3 class="text-sm font-bold mb-3">Reward Redemption Requests</h3>
-                <div class="space-y-2 text-xs max-h-60 overflow-y-auto">
-                  ${(teacherData.redemptions || []).length ? teacherData.redemptions.map((r) => `
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div><b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b class="text-emerald-600">${bothText(r.points_rupees)}</b> • ${esc(r.category)} <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${esc(r.status)}</span></div>
-                      ${r.status === 'pending' ? `<div class="flex gap-1.5"><button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button><button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
-                    </div>`).join('') : `<div class="py-6 text-center text-slate-400">No redemption requests yet.</div>`}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold">📁 Assignment Evaluation Queue</h3>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">100% = 1,000 MPC (₹10) • 90%+ = XP</span>
-            </div>
-            <div class="space-y-2.5 text-xs max-h-96 overflow-y-auto">
-              ${(teacherData.pendingClassDrop || []).length ? teacherData.pendingClassDrop.map((s) => `
-                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <b>${esc(s.student_name)}</b> <span class="text-slate-400">(${esc(s.roll_no || s.email)})</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'graded' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">${s.status === 'graded' ? `Graded ${Math.round(s.percentage)}%` : 'Pending Evaluation'}</span>
-                      ${s.drive_folder_id ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(s.drive_folder_id)}" target="_blank" rel="noopener" class="text-teal-600 dark:text-teal-400 font-bold hover:underline">Open Folder ↗</a>` : ''}
-                    </div>
-                    <div class="font-medium mt-0.5 truncate">${esc(s.title)} • ${esc(new Date(s.submitted_at).toLocaleString())}${s.details?.fileNames?.length ? ` • 📎 ${s.details.fileNames.map(esc).join(', ')}` : ''}${s.details?.link ? ` • <a href="${esc(s.details.link)}" target="_blank" rel="noopener" class="text-blue-600 font-bold hover:underline">Link ↗</a>` : ''}</div>
-                    ${s.details?.notes ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Student note: ${esc(s.details.notes)}</div>` : ''}
-                  </div>
-                  <form onsubmit="handleGradeSubmission(event, '${esc(s.id)}')" class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <input name="score" type="number" min="0" max="100" value="${s.status === 'graded' ? s.score : 100}" required class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-center tabular-nums" title="Score out of 100" />
-                    <span class="text-slate-400">/100</span>
-                    <input name="feedback" value="${esc(s.details?.feedback || '')}" placeholder="Note (optional)" class="w-36 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900" />
-                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${s.status === 'graded' ? 'Update' : 'Save Grade'}</button>
-                  </form>
-                </div>`).join('') : `<div class="py-6 text-center text-slate-400">No assignment submissions yet.</div>`}
-            </div>
           </div>
 
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs overflow-x-auto">
@@ -1950,6 +1894,177 @@
                   </tr>`).join('') : `<tr><td colspan="11" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
               </tbody>
             </table>
+          </div>
+        </div>`;
+    }
+
+    function onTeacherAppChange(appId) {
+      const rewardEligible = !EXCLUDED_REWARD_APPS.has(appId);
+      const cb = document.getElementById('taReward');
+      const hint = document.getElementById('taAppHint');
+      if (cb) cb.checked = rewardEligible;
+      if (hint) {
+        hint.textContent = rewardEligible
+          ? '✅ Eligible for 1,000 MPC (₹10) on 100% & XP on 90%+'
+          : 'ℹ️ Practice / library tool — no MPC or XP rewards earned';
+      }
+    }
+
+    function renderTeacherAssignView() {
+      if (!teacherData) return `<div class="p-10 text-center text-sm text-slate-400">Loading Publish Assignment…</div>`;
+      const students = teacherData.students || [];
+      const apps = [...(teacherData.apps || [])].sort((a, b) => Number(EXCLUDED_REWARD_APPS.has(a.id)) - Number(EXCLUDED_REWARD_APPS.has(b.id)));
+      const defaultApp = apps[0]?.id || 'math-pulse-I';
+      const defaultReward = !EXCLUDED_REWARD_APPS.has(defaultApp);
+
+      return `
+        <div class="view-fade space-y-6">
+          ${renderTeacherShellHeader('teacher-assign', 'Publish Assignment', 'Create &amp; target homework across MathPulse I, MathiPie\'s AI, and ClassDrop.')}
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <form onsubmit="handleCreateAssignment(event)" class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 space-y-3 text-xs shadow-xs">
+              <h3 class="text-sm font-bold">📝 Publish New Assignment</h3>
+              <div>
+                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Homework Category / App *</label>
+                <select id="taApp" required onchange="onTeacherAppChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+                  ${apps.map((a) => `<option value="${esc(a.id)}">${esc(a.icon)} ${esc(a.name)}${EXCLUDED_REWARD_APPS.has(a.id) ? ' (No Reward)' : ''}</option>`).join('')}
+                </select>
+                <div id="taAppHint" class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">${defaultReward ? '✅ Eligible for 1,000 MPC (₹10) on 100% & XP on 90%+' : 'ℹ️ Practice / library tool — no MPC or XP rewards earned'}</div>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Assignment Title *</label>
+                <input id="taTitle" required placeholder="e.g. Chapter 4 Linear Equations HW" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Instructions / Description (Optional)</label>
+                <textarea id="taDesc" rows="2" placeholder="Page numbers, submission instructions, or notes for students…" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"></textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Topic</label>
+                  <input id="taTopic" placeholder="e.g. Algebra" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Grade</label>
+                  <input id="taGrade" placeholder="e.g. 8" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Due Date</label>
+                  <input id="taDue" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Max Score</label>
+                  <input id="taMax" type="number" value="100" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <label class="flex items-center gap-2 font-semibold"><input id="taReward" type="checkbox" ${defaultReward ? 'checked' : ''} /> Eligible for 1,000 MPC (₹10) reward on 100%</label>
+
+              <!-- Assign To: All Students vs Select Specific Valid Students -->
+              <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                <div class="font-bold text-slate-700 dark:text-slate-200">Assign To</div>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                  <button type="button" id="assignModeAllBtn" onclick="setAssignTargetMode('all')" class="py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'all' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}">All Students (${students.length})</button>
+                  <button type="button" id="assignModePickBtn" onclick="setAssignTargetMode('selected')" class="py-1.5 rounded-lg font-bold transition ${assignTargetMode === 'selected' ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs' : 'text-slate-500'}">Select Students (<span id="selectedStudentCount">${selectedAssignStudentIds.size}</span>)</button>
+                </div>
+
+                <div id="assignStudentsPicker" class="${assignTargetMode === 'selected' ? '' : 'hidden'} space-y-2">
+                  <div class="flex items-center gap-1.5">
+                    <input type="text" id="assignStudentSearch" value="${esc(assignStudentQuery)}" oninput="filterAssignStudents(this.value)" placeholder="Search name, email or Roll No…" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]" />
+                    <button type="button" onclick="selectAllAssignStudents()" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-bold">All</button>
+                    <button type="button" onclick="clearAssignStudents()" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-bold">Clear</button>
+                  </div>
+                  <div id="assignStudentsList" class="max-h-40 overflow-y-auto space-y-1 pr-1 border border-slate-200/80 dark:border-slate-800 rounded-xl p-2 bg-slate-50/60 dark:bg-slate-950/40">
+                    ${students.length ? students.map((st) => `
+                      <label class="assign-student-row flex items-center gap-2 p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-800 cursor-pointer" data-search="${esc(`${st.full_name} ${st.email} ${st.roll_no || ''} ${st.grade || ''}`.toLowerCase())}">
+                        <input type="checkbox" class="assign-student-cb accent-blue-600 rounded" value="${esc(st.student_id)}" ${selectedAssignStudentIds.has(st.student_id) ? 'checked' : ''} onchange="toggleAssignStudent('${esc(st.student_id)}', this.checked)" />
+                        <span class="min-w-0 flex-1 truncate">
+                          <b class="text-slate-800 dark:text-slate-100">${esc(st.full_name)}</b>
+                          <span class="text-slate-400"> (${esc(st.roll_no || st.email)}${st.grade ? ` • G${esc(st.grade)}` : ''})</span>
+                        </span>
+                      </label>`).join('') : `<div class="text-center text-slate-400 py-3">No registered students yet.</div>`}
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">Publish Assignment →</button>
+            </form>
+
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold">Published Assignments (${(teacherData.assignments || []).length})</h3>
+                <span class="text-[11px] text-slate-400">Synced live to student portals</span>
+              </div>
+              <div class="space-y-2.5 text-xs max-h-[560px] overflow-y-auto pr-1">
+                ${(teacherData.assignments || []).length ? teacherData.assignments.map((a) => {
+                  const targets = Array.isArray(a.targetStudentIds) ? a.targetStudentIds : [];
+                  const nameMap = Object.fromEntries(students.map((st) => [st.student_id, st.full_name]));
+                  const targetLabel = targets.length
+                    ? `Assigned to: ${targets.map((id) => esc(nameMap[id] || 'Student')).join(', ')}`
+                    : 'All Students';
+                  return `
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="font-bold text-slate-900 dark:text-white">${esc(a.app_icon)} ${esc(a.title)}</span>
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${a.reward_eligible ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${a.reward_eligible ? '₹10 Reward' : 'Practice'}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${esc(a.app_short_name)}${a.topic ? ` • ${esc(a.topic)}` : ''}${a.grade ? ` • G${esc(a.grade)}` : ''} • Max ${a.max_score || 100}${a.due_date ? ` • Due ${esc(a.due_date)}` : ''}</div>
+                        <div class="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5">${targetLabel}</div>
+                        ${a.description ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">${esc(a.description)}</div>` : ''}
+                      </div>
+                      <button onclick="handleDeleteAssignment('${esc(a.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 font-bold hover:bg-rose-100">Remove</button>
+                    </div>`;
+                }).join('') : `<div class="py-10 text-center text-slate-400">No active assignments published yet. Create one on the left!</div>`}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderTeacherEvalView() {
+      if (!teacherData) return `<div class="p-10 text-center text-sm text-slate-400">Loading Evaluation &amp; Rewards…</div>`;
+      return `
+        <div class="view-fade space-y-6">
+          ${renderTeacherShellHeader('teacher-eval', 'Evaluation &amp; Rewards', 'Grade ClassDrop submissions (100% = ₹10 / 90%+ = XP) and approve redemptions.')}
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold">📁 Assignment Evaluation Queue</h3>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">100% = 1,000 MPC (₹10) • 90%+ = XP</span>
+            </div>
+            <div class="space-y-2.5 text-xs max-h-[420px] overflow-y-auto">
+              ${(teacherData.pendingClassDrop || []).length ? teacherData.pendingClassDrop.map((s) => `
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <b>${esc(s.student_name)}</b> <span class="text-slate-400">(${esc(s.roll_no || s.email)})</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'graded' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">${s.status === 'graded' ? `Graded ${Math.round(s.percentage)}%` : 'Pending Evaluation'}</span>
+                      ${s.drive_folder_id ? `<a href="https://drive.google.com/drive/folders/${encodeURIComponent(s.drive_folder_id)}" target="_blank" rel="noopener" class="text-teal-600 dark:text-teal-400 font-bold hover:underline">Open Folder ↗</a>` : ''}
+                    </div>
+                    <div class="font-medium mt-0.5 truncate">${esc(s.title)} • ${esc(new Date(s.submitted_at).toLocaleString())}${s.details?.fileNames?.length ? ` • 📎 ${s.details.fileNames.map(esc).join(', ')}` : ''}${s.details?.link ? ` • <a href="${esc(s.details.link)}" target="_blank" rel="noopener" class="text-blue-600 font-bold hover:underline">Link ↗</a>` : ''}</div>
+                    ${s.details?.notes ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Student note: ${esc(s.details.notes)}</div>` : ''}
+                  </div>
+                  <form onsubmit="handleGradeSubmission(event, '${esc(s.id)}')" class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <input name="score" type="number" min="0" max="100" value="${s.status === 'graded' ? s.score : 100}" required class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-center tabular-nums" title="Score out of 100" />
+                    <span class="text-slate-400">/100</span>
+                    <input name="feedback" value="${esc(s.details?.feedback || '')}" placeholder="Note (optional)" class="w-36 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900" />
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">${s.status === 'graded' ? 'Update' : 'Save Grade'}</button>
+                  </form>
+                </div>`).join('') : `<div class="py-6 text-center text-slate-400">No assignment submissions yet.</div>`}
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+            <h3 class="text-sm font-bold mb-3">Reward Redemption Requests</h3>
+            <div class="space-y-2 text-xs max-h-72 overflow-y-auto">
+              ${(teacherData.redemptions || []).length ? teacherData.redemptions.map((r) => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div><b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b class="text-emerald-600">${bothText(r.points_rupees)}</b> • ${esc(r.category)} <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${esc(r.status)}</span></div>
+                  ${r.status === 'pending' ? `<div class="flex gap-1.5"><button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button><button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
+                </div>`).join('') : `<div class="py-6 text-center text-slate-400">No redemption requests yet.</div>`}
+            </div>
           </div>
         </div>`;
     }
@@ -2351,7 +2466,9 @@
       chat: { title: 'Interactions', sub: '1-on-1 real-time chat, audio/video call & file sharing space', render: renderChatView },
       reports: { title: 'Reports & Focus', sub: 'Cross-app accuracy & weak-topic recommendations', render: renderReportsView },
       account: { title: 'My Account', sub: 'Profile & reward rule summary', render: renderAccountView },
-      teacher: { title: 'Teacher Console', sub: 'Class reports, assignments & reward approvals', render: renderTeacherView }
+      teacher: { title: 'Teacher Console', sub: 'Overview, student progress ledger & CSV reports', render: renderTeacherView },
+      'teacher-assign': { title: 'Publish Assignment', sub: 'Teacher Console • Create & target homework across apps', render: renderTeacherAssignView },
+      'teacher-eval': { title: 'Evaluation & Rewards', sub: 'Teacher Console • Grade submissions & approve redemptions', render: renderTeacherEvalView }
     };
 
     function renderCurrentView() {
@@ -2363,7 +2480,7 @@
     }
 
     function navigate(view) {
-      if (view === 'teacher' && !hub.isTeacher()) view = 'home';
+      if (String(view).startsWith('teacher') && !hub.isTeacher()) view = 'home';
       activeView = view;
       renderCurrentView();
       if (view === 'assignments' && !classDropFilesState.loaded) loadClassDropFiles(false);
@@ -2575,6 +2692,7 @@
       const res = await hub.createAssignment({
         appId: document.getElementById('taApp').value,
         title: document.getElementById('taTitle').value.trim(),
+        description: (document.getElementById('taDesc')?.value || '').trim(),
         topic: document.getElementById('taTopic').value.trim(),
         grade: document.getElementById('taGrade').value.trim(),
         dueDate: document.getElementById('taDue').value || null,
