@@ -322,12 +322,12 @@
                 Home
               </button>
 
-              <!-- 1st: Dashboard -> redirects to https://dashboard.math.eduspace.work/ -->
-              <a href="https://dashboard.math.eduspace.work/" target="_blank" rel="noopener"
+              <!-- 1st: My Versions -> opens preserved MathiPie versions page -->
+              <a href="./versions.html" target="_blank" rel="noopener"
                  class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-200 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-                  Dashboard
+                  My Versions
                 </span>
                 <span class="text-[11px] text-blue-300">↗</span>
               </a>
@@ -1184,7 +1184,7 @@
                 <div class="mt-3 flex flex-wrap gap-2">
                   <button id="homeJoinSessionBtn" onclick="navigate('meet')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg ${isSessionJoinGreen() ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition">${isSessionJoinGreen() ? '● Join Session' : 'Join Session'}</button>
                   <button onclick="navigate('quizzes')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">Quizzes &amp; Rewards →</button>
-                  <a href="${EXTERNAL_DASHBOARD_URL}" target="_blank" rel="noopener" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">Dashboard ↗</a>
+                  <a href="./versions.html" target="_blank" rel="noopener" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">My Versions ↗</a>
                 </div>
               </div>
             </div>

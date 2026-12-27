@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Versions — MathiPie Multiverse</title>
+  <style>
+    :root {
+      --bg: #050816;
+      --card: rgba(15, 23, 42, 0.72);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #090d1f 45%, #030612 100%);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    #math8dCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .aurora {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(600px circle at 80% 15%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(500px circle at 15% 80%, rgba(168, 85, 247, 0.16), transparent 60%);
+    }
+    .wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 42px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .orb {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #38bdf8, #818cf8, #ec4899, #38bdf8);
+      padding: 2.5px;
+      animation: spinSlow 9s linear infinite;
+      will-change: transform;
+    }
+    .orb-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #090d1f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 20px;
+      color: #e0e7ff;
+    }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      backdrop-filter: blur(8px);
+      transition: transform .18s ease, background .18s ease;
+    }
+    .pill:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.14); }
+    .hero {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 46px;
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 4.5vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      background: linear-gradient(135deg, #ffffff 0%, #bae6fd 45%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 24px;
+      perspective: 1200px;
+    }
+    .card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+      transform-style: preserve-3d;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+      will-change: transform;
+      overflow: hidden;
+    }
+    .card::before {
+      content: attr(data-glyph);
+      position: absolute;
+      right: 16px;
+      top: 10px;
+      font-size: 76px;
+      font-weight: 900;
+      opacity: 0.06;
+      pointer-events: none;
+      transform: translateZ(-10px);
+    }
+    .card:hover {
+      border-color: rgba(125, 211, 252, 0.55);
+      box-shadow: 0 24px 48px -18px rgba(56, 189, 248, 0.28);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .b-v1 { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .b-v2 { background: rgba(167, 139, 250, 0.16); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); }
+    .b-cur { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .card h2 { font-size: 22px; font-weight: 800; margin-top: 12px; }
+    .card p { font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 8px; }
+    .formula {
+      margin-top: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #a5b4fc;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(99, 102, 241, 0.22);
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+      color: #fff;
+      transition: transform .15s ease, filter .15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-v1 { background: linear-gradient(135deg, #0284c7, #2563eb); }
+    .btn-v2 { background: linear-gradient(135deg, #6d28d9, #db2777); }
+    .btn-cur { background: linear-gradient(135deg, #059669, #0d9488); }
+    .symbols-strip {
+      margin-top: 44px;
+      text-align: center;
+      font-size: 13px;
+      letter-spacing: 0.45em;
+      color: rgba(148, 163, 184, 0.45);
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="math8dCanvas"></canvas>
+  <div class="aurora"></div>
+
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="orb"><div class="orb-inner">π</div></div>
+        <div>
+          <div style="font-weight:800;font-size:15px;">MathiPie • My Versions</div>
+          <div style="font-size:11px;color:var(--muted);">Preserved Editions &amp; 8D Mathematical Vault</div>
+        </div>
+      </div>
+      <a href="./index.html" class="pill">← Back to Hub Home</a>
+    </header>
+
+    <section class="hero">
+      <span class="hero-tag">∑ ∫ ∞ • 8D Hypercube Archive</span>
+      <h1>Choose Your MathiPie Dimension</h1>
+      <p>Instant-load preserved editions of MathiPie. Switch seamlessly between the classic Version 1 Dashboard, Version 2 Learning Hub, and the active Current Version.</p>
+    </section>
+
+    <section class="grid">
+      <!-- Version 1 -->
+      <article class="card" data-glyph="∑">
+        <div>
+          <span class="badge b-v1">Version 1 • Classic</span>
+          <h2>MathiPie v1 Dashboard</h2>
+          <p>The original classic MathiPie dashboard experience with its own standalone login and portal layout.</p>
+          <div class="formula">f₁(x) = ∑(i=1→n) xᵢ • Classic Portal</div>
+        </div>
+        <a href="https://dashboard.math.eduspace.work/" target="_blank" rel="noopener" class="btn btn-v1">Open Version 1 ↗</a>
+      </article>
+
+      <!-- Version 2 -->
+      <article class="card" data-glyph="∫">
+        <div>
+          <span class="badge b-v2">Version 2 • Hub</span>
+          <h2>MathiPie v2 Hub</h2>
+          <p>Unified Student &amp; Teacher Hub with ClassDrop PDF Annotation Studio, Interactions, Live Meet &amp; Time-Table.</p>
+          <div class="formula">f₂(t) = ∫₀ᵗ e^(iπθ) dθ • Hub v2.0</div>
+        </div>
+        <a href="./index.html" class="btn btn-v2">Open Version 2 →</a>
+      </article>
+
+      <!-- Current Version -->
+      <article class="card" data-glyph="∞">
+        <div>
+          <span class="badge b-cur">● Current Version • Live</span>
+          <h2>Current Production</h2>
+          <p>Always points directly to the latest live MathiPie Home screen with all active rewards, XP &amp; live tools.</p>
+          <div class="formula">lim(n→∞) MathiPie(n) = Active Release</div>
+        </div>
+        <a href="./index.html" class="btn btn-cur">Launch Current Version →</a>
+      </article>
+    </section>
+
+    <div class="symbols-strip">π ∑ ∫ √ ∞ Δ θ λ ∂ ≈ ∀ ∃ ∇ φ Ω</div>
+  </div>
+
+  <script>
+    // Lightweight 60fps 4D/8D projected hypercube + floating math symbols (zero lag)
+    (function () {
+      const canvas = document.getElementById('math8dCanvas');
+      const ctx = canvas.getContext('2d');
+      let w = 0, h = 0;
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
+
+      const glyphs = ['π', '∑', '∫', '√', '∞', 'Δ', 'θ', 'λ', '∂', '∇', 'φ', 'Ω'];
+      const particles = Array.from({ length: 22 }, (_, i) => ({
+        x: Math.random() * (w || 1200),
+        y: Math.random() * (h || 800),
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: -0.2 - Math.random() * 0.35,
+        g: glyphs[i % glyphs.length],
+        size: 14 + (i % 4) * 5,
+        alpha: 0.12 + (i % 5) * 0.04
+      }));
+
+      // 16 vertices of a 4D tesseract projected into 2D for an 8D-feel wireframe
+      const verts = [];
+      for (let i = 0; i < 16; i++) {
+        verts.push([(i & 1) ? 1 : -1, (i & 2) ? 1 : -1, (i & 4) ? 1 : -1, (i & 8) ? 1 : -1]);
+      }
+      const edges = [];
+      for (let i = 0; i < 16; i++) {
+        for (let b = 0; b < 4; b++) {
+          const j = i ^ (1 << b);
+          if (i < j) edges.push([i, j]);
+        }
+      }
+
+      let t = 0;
+      function tick() {
+        t += 0.008;
+        ctx.clearRect(0, 0, w, h);
+
+        // Draw floating math symbols
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -30) { p.y = h + 30; p.x = Math.random() * w; }
+          if (p.x < -30) p.x = w + 30;
+          if (p.x > w + 30) p.x = -30;
+          ctx.fillStyle = `rgba(148, 163, 184, ${p.alpha})`;
+          ctx.font = `700 ${p.size}px Inter, system-ui, sans-serif`;
+          ctx.fillText(p.g, p.x, p.y);
+        }
+
+        // Draw projected tesseract centered behind hero
+        const cx = w * 0.5, cy = Math.min(h * 0.36, 280);
+        const scale = Math.min(w, h) * 0.19;
+        const c1 = Math.cos(t), s1 = Math.sin(t);
+        const c2 = Math.cos(t * 0.7), s2 = Math.sin(t * 0.7);
+        const proj = verts.map(([x, y, z, u]) => {
+          const x1 = x * c1 - u * s1, u1 = x * s1 + u * c1;
+          const y1 = y * c2 - z * s2, z1 = y * s2 + z * c2;
+          const wProj = 1 / (2.6 - u1 * 0.55);
+          const zProj = 1 / (2.8 - z1 * 0.45);
+          return [cx + x1 * wProj * zProj * scale * 2.2, cy + y1 * wProj * zProj * scale * 2.2];
+        });
+
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.22)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (const [a, b] of edges) {
+          ctx.moveTo(proj[a][0], proj[a][1]);
+          ctx.lineTo(proj[b][0], proj[b][1]);
+        }
+        ctx.stroke();
+
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      // Subtle GPU 3D tilt on cards
+      document.querySelectorAll('.card').forEach((card) => {
+        card.addEventListener('pointermove', (e) => {
+          const r = card.getBoundingClientRect();
+          const rx = ((e.clientY - r.top) / r.height - 0.5) * -8;
+          const ry = ((e.clientX - r.left) / r.width - 0.5) * 8;
+          card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) translateY(-4px)`;
+        });
+        card.addEventListener('pointerleave', () => {
+          card.style.transform = '';
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
