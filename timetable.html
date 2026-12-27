@@ -202,7 +202,7 @@
     </div>
   </main>
 
-  <script src="./sdk/platform-sdk.js?v=20261227f"></script>
+  <script src="./sdk/platform-sdk.js?v=20261227g"></script>
   <script>
     const hub = window.CVMS12Hub;
     const params = new URLSearchParams(location.search);
@@ -446,23 +446,33 @@
 
     // Enforce live Hub authentication (blocks unauthenticated direct visits!)
     (async function boot() {
-      const u = await hub.requireLogin({ appId: 'timetable' });
-      if (!u) return;
+      try {
+        const u = await hub.requireLogin({ appId: 'timetable' });
+        if (!u) return;
 
-      const reqStudentId = params.get('studentId');
-      const res = hub.isTeacher() && reqStudentId
-        ? await hub.teacherGetTimetable(reqStudentId)
-        : await hub.getTimetable();
+        const reqStudentId = params.get('studentId');
+        const res = hub.isTeacher() && reqStudentId
+          ? await hub.teacherGetTimetable(reqStudentId)
+          : await hub.getTimetable();
 
-      if (res?.ok) {
-        if (res.student) targetStudent = res.student;
-        if (res.timetable) ttConfig = { ...ttConfig, ...res.timetable };
-      } else {
-        targetStudent = { id: u.id, fullName: u.fullName || 'Student', grade: u.grade || 'Mathematics' };
+        if (res?.ok) {
+          if (res.student) targetStudent = res.student;
+          if (res.timetable) ttConfig = { ...ttConfig, ...res.timetable };
+        } else {
+          targetStudent = { id: u.id, fullName: u.fullName || 'Student', grade: u.grade || 'Mathematics' };
+        }
+
+        $('ttRoot').classList.remove('hidden');
+        renderAll();
+      } catch (err) {
+        console.error('Time-Table boot error:', err);
+        const u = hub.getUser();
+        if (u) {
+          targetStudent = { id: u.id, fullName: u.fullName || 'Student', grade: u.grade || 'Mathematics' };
+          $('ttRoot').classList.remove('hidden');
+          renderAll();
+        }
       }
-
-      $('ttRoot').classList.remove('hidden');
-      renderAll();
     })();
   </script>
 </body>

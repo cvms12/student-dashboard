@@ -371,7 +371,7 @@
         }
       });
 
-      return getUser();
+      return hub.getUser();
     },
     onEvent(fn) {
       listeners.add(fn);
