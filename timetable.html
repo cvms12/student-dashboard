@@ -95,23 +95,36 @@
         </div>
       </div>
 
-      <!-- Add Class Row -->
-      <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
-        <select id="edDay" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-          <option value="Monday">Every Monday</option>
-          <option value="Tuesday">Every Tuesday</option>
-          <option value="Wednesday">Every Wednesday</option>
-          <option value="Thursday">Every Thursday</option>
-          <option value="Friday">Every Friday</option>
-          <option value="Saturday">Every Saturday</option>
-          <option value="Sunday">Every Sunday</option>
-          <option value="">Specific Date →</option>
-        </select>
-        <input id="edDate" type="date" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-        <input id="edStart" type="time" value="18:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-        <input id="edEnd" type="time" value="19:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-        <input id="edTitle" placeholder="Topic (e.g. Algebra)" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
-        <button id="addClassBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">+ Add Class</button>
+      <!-- Add Weekly Repeating Class Row -->
+      <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Weekly Repeating Class</div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+          <select id="edDay" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+            <option value="Monday">Every Monday</option>
+            <option value="Tuesday">Every Tuesday</option>
+            <option value="Wednesday">Every Wednesday</option>
+            <option value="Thursday">Every Thursday</option>
+            <option value="Friday">Every Friday</option>
+            <option value="Saturday">Every Saturday</option>
+            <option value="Sunday">Every Sunday</option>
+          </select>
+          <input id="edStart" type="time" value="18:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <input id="edEnd" type="time" value="19:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <input id="edTitle" placeholder="Topic (e.g. Algebra)" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <button id="addClassBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">+ Add Weekly</button>
+        </div>
+      </div>
+
+      <!-- Add Specific Date & Time Session Row -->
+      <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="text-[11px] font-bold text-indigo-600 dark:text-indigo-300">Add Session on a Particular Date &amp; Time</div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+          <input id="edSpecDate" type="date" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <input id="edSpecStart" type="time" value="18:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <input id="edSpecEnd" type="time" value="19:00" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <input id="edSpecTitle" placeholder="Topic (e.g. Geometry Doubt)" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <button id="addSpecClassBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">+ Add Date Session</button>
+        </div>
       </div>
       <div id="edScheduleChips" class="flex flex-wrap gap-2 text-xs"></div>
 
@@ -200,9 +213,48 @@
         <a href="mailto:collabs.vms@gmail.com?subject=Math%20Programme%20Support" class="block w-full text-center py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 transition">Contact Support</a>
       </section>
     </div>
+
+    <!-- Loop Request Section (Student: request within same month >= 1 day ahead; Teacher: approve/decline) -->
+    <section id="loopRequestSection" class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold flex items-center gap-2">🔄 Loop Request <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Same Month · 1+ Day Advance</span></h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" id="loopSubText">Request a 1-on-1 session for any date within this month (at least 1 day in advance).</p>
+        </div>
+      </div>
+
+      <form id="studentLoopForm" class="hidden grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1">Date (This Month) *</label>
+          <input id="lrDate" type="date" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1">Start *</label>
+          <input id="lrStart" type="time" value="18:00" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1">End *</label>
+          <input id="lrEnd" type="time" value="19:00" required class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1">Topic *</label>
+          <input id="lrTitle" required placeholder="e.g. Triangles Doubt" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-1">Note</label>
+          <input id="lrNote" placeholder="Optional note" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+        </div>
+        <div class="flex items-end">
+          <button id="lrSubmitBtn" type="submit" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">Send Request →</button>
+        </div>
+      </form>
+      <div id="lrWindowNotice" class="hidden text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3"></div>
+
+      <div id="loopRequestsList" class="space-y-2 text-xs"></div>
+    </section>
   </main>
 
-  <script src="./sdk/platform-sdk.js?v=20261227g"></script>
+  <script src="./sdk/platform-sdk.js?v=20261227h"></script>
   <script>
     const hub = window.CVMS12Hub;
     const params = new URLSearchParams(location.search);
@@ -231,8 +283,23 @@
       ]
     };
     let targetStudent = { id: '', fullName: 'Student', grade: 'Mathematics' };
+    let loopRequests = [];
     let calendarMonth = new Date();
     let selectedCalendarDate = null;
+
+    function getIstLoopBounds() {
+      const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+      const y = ist.getUTCFullYear(), m = ist.getUTCMonth(), d = ist.getUTCDate();
+      const tmr = new Date(Date.UTC(y, m, d + 1));
+      const monthEnd = new Date(Date.UTC(y, m + 1, 0));
+      const fmt = (dt) => `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+      return {
+        currentMonth: `${y}-${pad(m + 1)}`,
+        minDate: fmt(tmr),
+        maxDate: fmt(monthEnd),
+        hasRemainingDays: tmr.getUTCMonth() === m
+      };
+    }
 
     window.addEventListener('message', (ev) => {
       if (ev.origin !== location.origin) return;
@@ -306,6 +373,7 @@
       renderClasses();
       renderCalendar();
       renderAvailability();
+      renderLoopRequests();
       if (hub.isTeacher()) renderTeacherEditor();
     }
 
@@ -408,11 +476,98 @@
     window.removeAvail = (idx) => { ttConfig.availability.splice(idx, 1); renderAll(); };
 
     $('addClassBtn').onclick = () => {
-      const day = $('edDay').value, date = $('edDate').value, start = $('edStart').value, end = $('edEnd').value;
+      const day = $('edDay').value, start = $('edStart').value, end = $('edEnd').value;
       const title = $('edTitle').value.trim() || 'Mathematics Class';
-      if (!day && !date) return hub.showToast('Pick a weekday or specific date.');
-      ttConfig.schedule.push(date && !day ? { date, start, end, title } : { day: day || 'Monday', start, end, title });
+      if (!day) return hub.showToast('Pick a weekday.');
+      ttConfig.schedule.push({ day, start, end, title });
       $('edTitle').value = '';
+      renderAll();
+    };
+    $('addSpecClassBtn').onclick = async () => {
+      const date = $('edSpecDate').value, start = $('edSpecStart').value, end = $('edSpecEnd').value;
+      const title = $('edSpecTitle').value.trim() || 'Mathematics Session';
+      if (!date) return hub.showToast('Pick a specific date.');
+      if (!start || !end || end <= start) return hub.showToast('End time must be after start time.');
+      ttConfig.schedule.push({ date, start, end, title });
+      $('edSpecTitle').value = '';
+      const res = await hub.teacherSaveTimetable(targetStudent.id, ttConfig);
+      if (res.ok) hub.showToast('Specific date session added & saved!');
+      renderAll();
+    };
+    function renderLoopRequests() {
+      const isT = hub.isTeacher();
+      const form = $('studentLoopForm');
+      const notice = $('lrWindowNotice');
+      if (isT) {
+        form.classList.add('hidden');
+        notice.classList.add('hidden');
+        $('loopSubText').textContent = `Review ${targetStudent.fullName}'s Loop Requests — approving automatically adds the session to their Time-Table.`;
+      } else {
+        const bounds = getIstLoopBounds();
+        if (!bounds.hasRemainingDays) {
+          form.classList.add('hidden');
+          notice.classList.remove('hidden');
+          notice.textContent = 'Today is the last day of the month. New Loop Requests for next month open tomorrow (1st).';
+        } else {
+          notice.classList.add('hidden');
+          form.classList.remove('hidden');
+          const inp = $('lrDate');
+          inp.min = bounds.minDate;
+          inp.max = bounds.maxDate;
+          if (!inp.value || inp.value < bounds.minDate || inp.value > bounds.maxDate) inp.value = bounds.minDate;
+        }
+      }
+
+      const listEl = $('loopRequestsList');
+      if (!loopRequests.length) {
+        listEl.innerHTML = `<div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-slate-400">No Loop Requests yet.</div>`;
+        return;
+      }
+      listEl.innerHTML = loopRequests.map((r) => {
+        const badge = r.status === 'approved'
+          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+          : r.status === 'rejected'
+          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="font-bold">${safe(r.title)} <span class="ml-1.5 uppercase text-[10px] px-2 py-0.5 rounded-full ${badge}">${safe(r.status)}</span></div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${safe(formatDate(r.date))} · ${safe(r.start)} – ${safe(r.end)}${r.note ? ` · "${safe(r.note)}"` : ''}</div>
+            </div>
+            ${isT && r.status === 'pending' ? `
+              <div class="flex gap-1.5 shrink-0">
+                <button type="button" onclick="reviewLoopReq('${safe(r.id)}','approved')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Approve</button>
+                <button type="button" onclick="reviewLoopReq('${safe(r.id)}','rejected')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">Decline</button>
+              </div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    window.reviewLoopReq = async (reqId, status) => {
+      const res = await hub.teacherReviewLoopRequest(targetStudent.id, reqId, status);
+      if (!res.ok) return hub.showToast(res.error || 'Could not update request.');
+      const idx = loopRequests.findIndex((x) => x.id === reqId);
+      if (idx >= 0 && res.request) loopRequests[idx] = res.request;
+      if (res.timetable) ttConfig = { ...ttConfig, ...res.timetable };
+      hub.showToast(status === 'approved' ? 'Approved & added to Time-Table!' : 'Loop request declined.');
+      renderAll();
+    };
+
+    $('studentLoopForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await hub.submitLoopRequest({
+        date: $('lrDate').value,
+        start: $('lrStart').value,
+        end: $('lrEnd').value,
+        title: $('lrTitle').value.trim(),
+        note: $('lrNote').value.trim()
+      });
+      if (!res.ok) return hub.showToast(res.error || 'Could not submit Loop Request.');
+      loopRequests = res.requests || [res.request, ...loopRequests];
+      $('lrTitle').value = '';
+      $('lrNote').value = '';
+      hub.showToast('Loop Request sent to your teacher!');
       renderAll();
     };
     $('addAvailBtn').onclick = () => {
@@ -458,12 +613,16 @@
         if (res?.ok) {
           if (res.student) targetStudent = res.student;
           if (res.timetable) ttConfig = { ...ttConfig, ...res.timetable };
+          if (Array.isArray(res.loopRequests)) loopRequests = res.loopRequests;
         } else {
           targetStudent = { id: u.id, fullName: u.fullName || 'Student', grade: u.grade || 'Mathematics' };
         }
 
         $('ttRoot').classList.remove('hidden');
         renderAll();
+        if (params.get('section') === 'loop') {
+          setTimeout(() => $('loopRequestSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+        }
       } catch (err) {
         console.error('Time-Table boot error:', err);
         const u = hub.getUser();
