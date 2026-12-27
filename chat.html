@@ -120,10 +120,17 @@
     const qs = new URLSearchParams(location.search);
     const hashParams = new URLSearchParams((location.hash || '').replace(/^#/, ''));
 
-    let authToken = hashParams.get('token') || qs.get('token') || localStorage.getItem('cvms12_hub_token') || '';
-    if (authToken) {
-      try { localStorage.setItem('cvms12_hub_token', authToken); } catch {}
+    function readHubSessionToken() {
+      try {
+        const raw = localStorage.getItem('cvms12_hub_session');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.token) return parsed.token;
+        }
+      } catch {}
+      return '';
     }
+    let authToken = hashParams.get('token') || qs.get('token') || readHubSessionToken() || '';
 
     function applyTheme(t) {
       document.documentElement.classList.toggle('dark', t === 'dark');

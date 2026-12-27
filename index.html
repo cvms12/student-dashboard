@@ -1673,7 +1673,7 @@
       const targetStudentId = isT ? activeStudent.student_id : u.id;
       const targetStudentName = isT ? (activeStudent.full_name || 'Student') : (u.fullName || 'Student');
       const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-      const token = encodeURIComponent(hub.token || localStorage.getItem('cvms12_hub_token') || '');
+      const token = encodeURIComponent(hub.getSession()?.token || '');
       const chatUrl = `./chat.html?studentId=${encodeURIComponent(targetStudentId)}&studentName=${encodeURIComponent(targetStudentName)}&theme=${theme}#token=${token}`;
 
       const q = chatSearch.trim().toLowerCase();
