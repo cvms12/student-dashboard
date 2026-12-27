@@ -403,7 +403,7 @@
               <button data-nav="chat" onclick="navigate('chat')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                  Chat &amp; Files
+                  Interactions
                 </span>
                 <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">1:1</span>
               </button>
@@ -1687,7 +1687,7 @@
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg shrink-0">💬</div>
               <div class="min-w-0">
-                <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${isT ? `Chat &amp; Files with ${esc(activeStudent.full_name)}` : 'Teacher Chat, Call &amp; File Space'}</div>
+                <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${isT ? `Interactions with ${esc(activeStudent.full_name)}` : 'Teacher Interactions (Chat, Call &amp; Files)'}</div>
                 <div class="text-[11px] text-slate-500 dark:text-slate-400">Real-time chat, audio/video call &amp; shared files synced with your login</div>
               </div>
             </div>
@@ -2348,7 +2348,7 @@
       cobrowser: { title: 'CoBrowser Live', sub: 'Auto-synced 1-on-1 shared browser, games & tabs (teacher controlled)', render: renderCoBrowserView },
       whiteboard: { title: 'Live Whiteboard', sub: 'Private 1-on-1 real-time board synced with your login (auto-saved)', render: renderWhiteboardView },
       meet: { title: 'Live Session', sub: '1-on-1 video call, screen sharing & virtual backgrounds', render: renderMeetView },
-      chat: { title: 'Chat & Files', sub: '1-on-1 real-time chat, audio/video call & file sharing space', render: renderChatView },
+      chat: { title: 'Interactions', sub: '1-on-1 real-time chat, audio/video call & file sharing space', render: renderChatView },
       reports: { title: 'Reports & Focus', sub: 'Cross-app accuracy & weak-topic recommendations', render: renderReportsView },
       account: { title: 'My Account', sub: 'Profile & reward rule summary', render: renderAccountView },
       teacher: { title: 'Teacher Console', sub: 'Class reports, assignments & reward approvals', render: renderTeacherView }
