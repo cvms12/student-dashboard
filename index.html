@@ -552,6 +552,28 @@
     </div>
   </div>
 
+  <!-- Admin Backup Google-Meet Link Modal -->
+  <div id="backupMeetModal" onclick="if(event.target.id==='backupMeetModal') closeBackupMeetModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg">Backup Google-Meet Link</h3>
+        <button onclick="closeBackupMeetModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Student: <b id="backupMeetStudentLabel" class="text-slate-800 dark:text-slate-200">—</b></p>
+      <form onsubmit="saveAdminBackupMeet(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="backupMeetStudentId" />
+        <div>
+          <label class="block font-semibold mb-1">Google Meet URL (leave blank to clear)</label>
+          <input id="backupMeetUrlInput" type="url" placeholder="https://meet.google.com/xxx-yyyy-zzz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">Save Meet Link</button>
+          <button type="button" onclick="document.getElementById('backupMeetUrlInput').value=''; saveAdminBackupMeet(event)" class="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold transition">Clear</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="pointer-events-none opacity-0 translate-y-2 fixed bottom-5 right-5 z-50 bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl transition-all duration-200"></div>
 
@@ -1209,6 +1231,10 @@
                 <p class="text-xs sm:text-sm text-blue-100 mt-0.5">100 MPC = ₹1 • Max 5 levels/day • XP &amp; MPC reset on the 1st of every month.</p>
                 <div class="mt-3 flex flex-wrap gap-2">
                   <button id="homeJoinSessionBtn" onclick="navigate('meet')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg ${isSessionJoinGreen() ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition">${isSessionJoinGreen() ? '● Join Session' : 'Join Session'}</button>
+                  <button id="homeBackupMeetBtn" onclick="openBackupMeetLink()" class="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-300 via-teal-300 to-emerald-300 text-slate-950 hover:from-sky-200 hover:to-emerald-200 ring-2 ring-sky-200/70 shadow-md animate-pulse transition">
+                    <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-600 opacity-80"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-700"></span></span>
+                    <span>Backup Google-Meet Session ↗</span>
+                  </button>
                   <button onclick="navigate('quizzes')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">Quizzes &amp; Rewards →</button>
                   <a href="./versions.html" target="_blank" rel="noopener" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">My Versions ↗</a>
                 </div>
@@ -2108,6 +2134,7 @@
                     <td class="py-2.5"><div class="flex items-center gap-1.5">
                       <button onclick="openStudentMeet('${esc(st.student_id)}')" class="px-2.5 py-1 rounded-lg ${st.meet_live ? 'bg-emerald-600 text-white' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'} font-bold whitespace-nowrap">${st.meet_live ? '● Live' : 'Meet →'}</button>
                       <button onclick="openStudentWhiteboard('${esc(st.student_id)}')" class="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 whitespace-nowrap">Board →</button>
+                      ${teacherData.isAdmin ? `<button onclick="openAdminBackupMeetModal('${esc(st.student_id)}','${esc(st.full_name)}','${esc(st.backup_meet_url || '')}')" class="px-2.5 py-1 rounded-lg ${st.backup_meet_url ? 'bg-teal-600 text-white hover:bg-teal-700' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300'} font-bold whitespace-nowrap" title="${esc(st.backup_meet_url || 'Set Backup Google-Meet Link')}">${st.backup_meet_url ? 'G-Meet ✓' : '+ G-Meet'}</button>` : ''}
                     </div></td>
                   </tr>`).join('') : `<tr><td colspan="11" class="py-6 text-center text-slate-400">No students registered yet.</td></tr>`}
               </tbody>
@@ -3118,6 +3145,34 @@
             ` : ''}
           </div>
         </div>`;
+    }
+
+    function openBackupMeetLink() {
+      const url = dashboardData?.sharedState?.meet?.backup_link?.url;
+      if (url) {
+        window.open(url, '_blank', 'noopener');
+      } else {
+        showToast('Backup Google-Meet link has not been set by your Admin teacher yet.');
+      }
+    }
+    function openAdminBackupMeetModal(studentId, studentName, currentUrl) {
+      document.getElementById('backupMeetStudentId').value = studentId;
+      document.getElementById('backupMeetStudentLabel').textContent = studentName || studentId;
+      document.getElementById('backupMeetUrlInput').value = currentUrl || '';
+      document.getElementById('backupMeetModal').classList.remove('hidden');
+    }
+    function closeBackupMeetModal() {
+      document.getElementById('backupMeetModal').classList.add('hidden');
+    }
+    async function saveAdminBackupMeet(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const studentId = document.getElementById('backupMeetStudentId').value;
+      const url = document.getElementById('backupMeetUrlInput').value.trim();
+      const res = await hub.setStudentBackupMeet(studentId, url);
+      if (!res.ok) return showToast(res.error || 'Could not save Backup Google-Meet link.');
+      closeBackupMeetModal();
+      showToast(url ? 'Backup Google-Meet link saved!' : 'Backup Google-Meet link cleared.');
+      loadAllData(true);
     }
 
     // ---------- Redeem Modal ----------
