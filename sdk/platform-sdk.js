@@ -541,6 +541,8 @@
     deleteAssignment: (id) => apiFetch(`/api/teacher/assignments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     reviewRedemption: (id, status) => apiFetch(`/api/teacher/redemptions/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
     setStudentBackupMeet: (studentId, url) => apiFetch(`/api/teacher/students/${encodeURIComponent(studentId)}/backup-meet`, { method: 'PUT', body: { url } }),
+    generateGammitCoupons: (payload) => apiFetch('/api/teacher/gammit-coupons/generate', { method: 'POST', body: payload }),
+    shareGammitCoupon: (couponId, payload) => apiFetch(`/api/teacher/gammit-coupons/${encodeURIComponent(couponId)}/share`, { method: 'POST', body: payload }),
     gradeSubmission: (id, payload) => apiFetch(`/api/teacher/submissions/${encodeURIComponent(id)}/grade`, { method: 'POST', body: payload }),
     adjustPoints: (payload) => apiFetch('/api/teacher/points/adjust', { method: 'POST', body: payload }),
     async downloadReportCsv() {

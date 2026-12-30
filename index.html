@@ -2335,10 +2335,65 @@
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <b>${esc(r.student_name)}</b> (${esc(r.roll_no || r.email)}) — <b class="text-emerald-600">${bothText(r.points_rupees)}</b> • ${esc(r.category)} <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700">${esc(r.status)}</span>
-                    ${r.coupon_code ? `<div class="mt-1 font-mono text-[11px] text-indigo-600 dark:text-indigo-300">🎟️ 20-Digit Coupon: <b>${esc(r.coupon_code)}</b> <span class="uppercase text-[9px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60">${esc(r.coupon_status || 'active')}</span></div>` : ''}
+                    ${r.coupon_code ? `<div class="mt-1 font-mono text-[11px] text-indigo-600 dark:text-indigo-300">🎟️ 20-Char Coupon: <b>${esc(r.coupon_code)}</b> <span class="uppercase text-[9px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60">${esc(r.coupon_status || 'active')}</span></div>` : ''}
                   </div>
                   ${r.status === 'pending' ? `<div class="flex gap-1.5"><button onclick="reviewRedemption('${esc(r.id)}','approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button><button onclick="reviewRedemption('${esc(r.id)}','rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Reject</button></div>` : ''}
                 </div>`).join('') : `<div class="py-6 text-center text-slate-400">No redemption requests yet.</div>`}
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold">🎁 Gammit ₹300 Monthly Pass Coupons (Gift Generator)</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Generate any number of 20-character alphanumeric coupons in advance (restricted to active MathiPie student/teacher emails) and share directly with a student.</p>
+              </div>
+              <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 shrink-0">MathiPie Accounts Only</span>
+            </div>
+
+            <form onsubmit="handleGenerateGammitCoupons(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">Number of Coupons (1–50)</label>
+                <input id="genCouponCount" type="number" min="1" max="50" value="1" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold mb-1">Assign to Student (Optional)</label>
+                <select id="genCouponStudent" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+                  <option value="">Unassigned (Share Later)</option>
+                  ${(teacherData.students || []).map((st) => `<option value="${esc(st.student_id)}">${esc(st.full_name)} (${esc(st.roll_no || st.email)})</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex items-end">
+                <button type="submit" class="w-full py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">Generate ₹300 Coupons</button>
+              </div>
+            </form>
+
+            <div class="space-y-2 text-xs max-h-80 overflow-y-auto">
+              ${(teacherData.gammitCoupons || []).length ? (teacherData.gammitCoupons || []).map((c) => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-mono font-extrabold text-indigo-700 dark:text-indigo-300 tracking-wider">${esc(c.code)}</span>
+                      <span class="uppercase text-[9px] font-bold px-2 py-0.5 rounded-full ${c.status === 'active' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${esc(c.status)}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold">${c.source === 'teacher_gift' ? 'Teacher Gift' : 'MPC Redeem'}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                      ${c.student_name ? `Assigned to: <b>${esc(c.student_name)}</b> (${esc(c.student_email || c.student_roll_no || '')})` : 'Unassigned — ready to share with any MathiPie student'}
+                      ${c.redeemed_by_email ? ` • Redeemed by ${esc(c.redeemed_by_email)}` : ''}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                    <button type="button" onclick="copyGammitCoupon('${esc(c.code)}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 font-bold">Copy</button>
+                    ${c.status === 'active' ? `
+                      <select id="shareStu-${esc(c.id)}" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] max-w-[160px]">
+                        <option value="">Select student…</option>
+                        ${(teacherData.students || []).map((st) => `<option value="${esc(st.student_id)}" ${c.student_id === st.student_id ? 'selected' : ''}>${esc(st.full_name)}</option>`).join('')}
+                      </select>
+                      <button type="button" onclick="handleShareGammitCoupon('${esc(c.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Share</button>
+                    ` : ''}
+                  </div>
+                </div>
+              `).join('') : `<div class="py-4 text-center text-slate-400">No Gammit coupons generated yet.</div>`}
             </div>
           </div>
         </div>`;
@@ -3019,10 +3074,30 @@
       const res = await hub.reviewRedemption(id, status);
       if (!res.ok) return showToast(res.error || 'Could not update.');
       if (res.couponCode) {
-        showToast(`Approved! 20-digit Gammit coupon generated: ${res.couponCode}`);
+        showToast(`Approved! 20-character Gammit coupon generated: ${res.couponCode}`);
       } else {
         showToast(`Marked ${status}.`);
       }
+      loadAllData(true);
+    }
+
+    async function handleGenerateGammitCoupons(e) {
+      e.preventDefault();
+      const count = Number(document.getElementById('genCouponCount')?.value || 1);
+      const studentId = document.getElementById('genCouponStudent')?.value || null;
+      const res = await hub.generateGammitCoupons({ count, studentId });
+      if (!res.ok) return showToast(res.error || 'Could not generate coupons.');
+      showToast(`Generated ${res.coupons?.length || count} Gammit ₹300 coupon(s)!`);
+      loadAllData(true);
+    }
+
+    async function handleShareGammitCoupon(couponId) {
+      const sel = document.getElementById(`shareStu-${couponId}`);
+      const studentId = sel ? sel.value : '';
+      if (!studentId) return showToast('Please select a student first.');
+      const res = await hub.shareGammitCoupon(couponId, { studentId, sendToChat: true });
+      if (!res.ok) return showToast(res.error || 'Could not share coupon.');
+      showToast(`Coupon shared with ${res.studentName} (Monthly Rewards + Interactions)!`);
       loadAllData(true);
     }
 
@@ -3040,7 +3115,7 @@
 
     function copyGammitCoupon(code) {
       if (!code) return;
-      navigator.clipboard?.writeText(code).then(() => showToast('20-digit coupon code copied!')).catch(() => showToast('Code: ' + code));
+      navigator.clipboard?.writeText(code).then(() => showToast('20-character coupon code copied!')).catch(() => showToast('Code: ' + code));
     }
 
     function renderGammitView() {
@@ -3084,7 +3159,7 @@
               <div class="text-[11px] text-slate-500 mt-1">${availMpc >= 30000 ? 'Ready to request ₹300 Monthly Pass!' : `Need ${bothText(Math.max(0, 30000 - availMpc))} more for Monthly Pass.`}</div>
             </div>
             <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-              <div class="text-[11px] text-slate-400 font-semibold">Active 20-Digit Coupons</div>
+              <div class="text-[11px] text-slate-400 font-semibold">Active 20-Char Coupons</div>
               <div class="text-lg font-extrabold text-indigo-600 mt-1 tabular-nums">${coupons.filter((c) => c.status === 'active').length}</div>
               <div class="text-[11px] text-slate-500 mt-1">Single-use • Verified automatically by Gammit</div>
             </div>
@@ -3205,7 +3280,7 @@
       const el = document.getElementById('redeemRupeePreview');
       if (el) {
         el.textContent = cat === 'Unlimited Gammit Monthly Pass'
-          ? `= ${inrText(val)} • Requires Admin Approval → Generates 20-digit Gammit Coupon`
+          ? `= ${inrText(val)} • Requires Admin Approval → Generates 20-char Gammit Coupon`
           : `= ${inrText(val)} (100 MPC = ₹1)`;
       }
     }
