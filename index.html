@@ -733,6 +733,16 @@
     };
     const isWithinUpcomingSessionWindow = () => getHomeUpcomingClasses24h().some((c) => c.isActive);
     const isSessionJoinGreen = () => isStudentMeetLive() || isWithinUpcomingSessionWindow();
+    const isBackupMeetGreen = () => {
+      const nowMs = Date.now();
+      return isStudentMeetLive() || getHomeUpcomingClasses24h().some((c) => nowMs >= c.startMs - 15 * 60 * 1000 && nowMs <= c.endMs);
+    };
+    const renderBackupMeetBtnInner = (green) => green
+      ? `<span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-600 opacity-80"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-700"></span></span><span>Backup Google-Meet Session ↗</span>`
+      : `<span>Backup Google-Meet Session ↗</span>`;
+    const getBackupMeetBtnClass = (green) => green
+      ? 'inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-300 via-teal-300 to-emerald-300 text-slate-950 hover:from-sky-200 hover:to-emerald-200 ring-2 ring-sky-200/70 shadow-md animate-pulse transition'
+      : 'inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition';
 
     function formatCountdown(ms) {
       const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -1058,6 +1068,12 @@
           jb.className = `text-[11px] font-bold px-3 py-1.5 rounded-lg ${green ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition`;
           jb.textContent = green ? '● Join Session' : 'Join Session';
         }
+        const bm = document.getElementById('homeBackupMeetBtn');
+        if (bm) {
+          const bGreen = isBackupMeetGreen();
+          bm.className = getBackupMeetBtnClass(bGreen);
+          bm.innerHTML = renderBackupMeetBtnInner(bGreen);
+        }
       }, 1000);
     }
 
@@ -1091,6 +1107,12 @@
             const green = isSessionJoinGreen();
             jb.className = `text-[11px] font-bold px-3 py-1.5 rounded-lg ${green ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition`;
             jb.textContent = green ? '● Join Session' : 'Join Session';
+          }
+          const bm = document.getElementById('homeBackupMeetBtn');
+          if (bm) {
+            const bGreen = isBackupMeetGreen();
+            bm.className = getBackupMeetBtnClass(bGreen);
+            bm.innerHTML = renderBackupMeetBtnInner(bGreen);
           }
           const tc = document.getElementById('homeUpcomingClassesList');
           if (tc) tc.innerHTML = renderHomeUpcomingClassesHtml();
@@ -1231,9 +1253,8 @@
                 <p class="text-xs sm:text-sm text-blue-100 mt-0.5">100 MPC = ₹1 • Max 5 levels/day • XP &amp; MPC reset on the 1st of every month.</p>
                 <div class="mt-3 flex flex-wrap gap-2">
                   <button id="homeJoinSessionBtn" onclick="navigate('meet')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg ${isSessionJoinGreen() ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition">${isSessionJoinGreen() ? '● Join Session' : 'Join Session'}</button>
-                  <button id="homeBackupMeetBtn" onclick="openBackupMeetLink()" class="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-300 via-teal-300 to-emerald-300 text-slate-950 hover:from-sky-200 hover:to-emerald-200 ring-2 ring-sky-200/70 shadow-md animate-pulse transition">
-                    <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-600 opacity-80"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-700"></span></span>
-                    <span>Backup Google-Meet Session ↗</span>
+                  <button id="homeBackupMeetBtn" onclick="openBackupMeetLink()" class="${getBackupMeetBtnClass(isBackupMeetGreen())}">
+                    ${renderBackupMeetBtnInner(isBackupMeetGreen())}
                   </button>
                   <button onclick="navigate('quizzes')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">Quizzes &amp; Rewards →</button>
                   <a href="./versions.html" target="_blank" rel="noopener" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white transition">My Versions ↗</a>
