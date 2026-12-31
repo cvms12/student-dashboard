@@ -3194,35 +3194,11 @@
             </div>
           </div>
 
-          <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold">🔔 Student Gammit Pass Notifications (Auto-Issued via MPC)</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Students redeeming 30,000 MPC (₹300) receive their 20-character email-locked coupon immediately without needing approval.</p>
-              </div>
-              <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 tabular-nums">${(teacherData.gammitCoupons || []).filter((c) => c.source === 'mpc_redeem').length}</span>
-            </div>
-            <div class="space-y-2 text-xs max-h-56 overflow-y-auto">
-              ${(() => {
-                const autoIssued = (teacherData.gammitCoupons || []).filter((c) => c.source === 'mpc_redeem');
-                return autoIssued.length ? autoIssued.map((c) => `
-                  <div class="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <b>${esc(c.student_name || 'Student')}</b> (${esc(c.student_email || c.student_roll_no || '')}) redeemed <b>30,000 MPC (₹300)</b>
-                      <div class="font-mono text-[11px] text-indigo-700 dark:text-indigo-300 mt-0.5">🎟️ ${esc(c.code)} • ${new Date(c.created_at).toLocaleString()}</div>
-                    </div>
-                    <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded-full self-start sm:self-center ${c.status === 'active' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${esc(c.status)}</span>
-                  </div>
-                `).join('') : `<div class="py-4 text-center text-slate-400">No student MPC Gammit pass redemptions yet.</div>`;
-              })()}
-            </div>
-          </div>
-
           <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-bold">Monthly Rewards — Gammit Coupons</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Approved 20-digit single-use coupons organized by month.</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Your 20-character single-use coupons organized by month (locked to your MathiPie email).</p>
               </div>
             </div>
 
