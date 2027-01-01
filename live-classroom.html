@@ -371,7 +371,7 @@
       cbUrl.searchParams.set('role', role);
       cbUrl.searchParams.set('name', name);
       cbUrl.searchParams.set('autoJoin', '1');
-      cbUrl.searchParams.set('v', '20270101cb3');
+      cbUrl.searchParams.set('v', '20270101cb4');
 
       return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
     }
@@ -630,6 +630,19 @@
             if (mRes.ok && mRes.value?.activeTool) {
               applyTeacherToolSync(mRes.value.activeTool, mRes.value.multiCount);
             }
+            if (state.activeTool === 'cobrowser') {
+              try {
+                const cbRes = await hub.getCoBrowserState();
+                if (cbRes.ok && cbRes.value?.packet && Number(cbRes.value.updatedAt || 0) > Number(state.lastCbCloudTs || 0)) {
+                  state.lastCbCloudTs = Number(cbRes.value.updatedAt || Date.now());
+                  const cbFrame = document.getElementById('lcCoBrowserFrame');
+                  if (cbFrame && cbFrame.contentWindow) {
+                    cbFrame.contentWindow.postMessage({ type: 'LC_RTC_STATUS', connected: true }, '*');
+                    cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: cbRes.value.packet }, '*');
+                  }
+                }
+              } catch {}
+            }
           }
 
           const res = await hub.getLiveClassroomSignal(ctx.targetSid);
@@ -739,8 +752,14 @@
 
     window.addEventListener('message', (event) => {
       const msg = event.data;
-      if (msg && msg.type === 'CB_SYNC_OUT' && msg.packet) {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'CB_READY') {
+        notifyCoBrowserBridgeStatus(state.dc?.readyState === 'open' || state.remoteConnected);
+      } else if (msg.type === 'CB_SYNC_OUT' && msg.packet) {
         sendRtcData({ type: 'CB_SYNC', packet: msg.packet });
+        if (state.isTeacher && state.selectedStudentId && ['SYNC_STATE', 'NAVIGATE', 'MODE', 'REMOTE_CONTROL_TOGGLE', 'COPLAY'].includes(msg.packet.type)) {
+          hub.teacherSaveCoBrowser(state.selectedStudentId, { packet: msg.packet, updatedAt: Date.now() }).catch(() => {});
+        }
       }
     });
 
