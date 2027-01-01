@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Classroom — Student's Mathipie</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./sdk/platform-sdk.js?v=20261227h"></script>
+  <script src="./sdk/platform-sdk.js?v=20261231lc6"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -18,59 +18,61 @@
       height: 100%;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
     }
+    .studio-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .studio-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col">
+<body class="bg-[#090d16] text-slate-100 h-screen w-screen overflow-hidden flex flex-col">
 
   <!-- ====================================================================== -->
-  <!-- 1. LOBBY / JOIN GATE (Visible first; Classroom hidden until joined)    -->
+  <!-- 1. STUDIO LOBBY / ENTRY GATE (Shown first until Teacher + Student join) -->
   <!-- ====================================================================== -->
-  <div id="lcLobbyScreen" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 overflow-y-auto">
-    <div class="w-full max-w-lg bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+  <div id="lcLobbyScreen" class="flex-1 flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-950/70 via-[#090d16] to-[#05070c] overflow-y-auto">
+    <div class="w-full max-w-lg bg-slate-900/90 backdrop-blur-2xl border border-slate-800/90 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
       <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center text-xl shadow-lg">🖥️</div>
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center text-2xl shadow-lg shadow-indigo-500/25">🖥️</div>
           <div>
-            <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">Mathipie Live Classroom</h1>
-            <p id="lobbyUserSubtitle" class="text-xs text-slate-400">Checking your login…</p>
+            <h1 class="text-xl font-extrabold text-white tracking-tight">Mathipie Live Classroom</h1>
+            <p id="lobbyUserSubtitle" class="text-xs text-slate-400">Verifying your Mathipie session…</p>
           </div>
         </div>
-        <a href="./index.html" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">← Dashboard</a>
+        <a href="./index.html" class="px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs font-semibold text-slate-300 transition">← Dashboard</a>
       </div>
 
-      <!-- Not Logged In State -->
-      <div id="lobbyAuthError" class="hidden p-4 rounded-2xl bg-rose-950/50 border border-rose-800/70 text-center space-y-3">
-        <div class="text-sm font-bold text-rose-200">Please Sign In to Mathipie First</div>
-        <p class="text-xs text-rose-300/80">Your Live Classroom uses your Mathipie Student/Teacher account automatically.</p>
+      <!-- Not Logged In -->
+      <div id="lobbyAuthError" class="hidden p-5 rounded-2xl bg-rose-950/40 border border-rose-800/60 text-center space-y-3">
+        <div class="text-sm font-bold text-rose-200">Sign In Required</div>
+        <p class="text-xs text-rose-300/80">Please sign in to your Mathipie Student or Teacher account first.</p>
         <a href="./index.html" class="inline-block px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Go to Mathipie Sign In →</a>
       </div>
 
-      <!-- Teacher Setup -->
+      <!-- Teacher Entry -->
       <div id="lobbyTeacherBox" class="hidden space-y-4">
-        <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/70 space-y-3">
-          <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider">Select Student for 1-on-1 Live Classroom</label>
-          <input id="lobbyStudentSearch" type="text" placeholder="Search student name, roll no, or email…" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500" />
-          <select id="lobbyStudentSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"></select>
+        <div class="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 space-y-3">
+          <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Select Student for 1-on-1 Live Classroom</label>
+          <input id="lobbyStudentSearch" type="text" placeholder="Search name, roll no, or email…" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500" />
+          <select id="lobbyStudentSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"></select>
         </div>
-        <button id="btnTeacherEnter" type="button" class="w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2">
+        <button id="btnTeacherEnter" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2">
           <span>Enter &amp; Start Live Classroom</span>
           <span>→</span>
         </button>
       </div>
 
-      <!-- Student Waiting / Join Gate -->
+      <!-- Student Entry -->
       <div id="lobbyStudentBox" class="hidden space-y-4">
-        <div id="studentGateStatusCard" class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/70 space-y-2">
-          <div class="flex items-center gap-2">
-            <span id="studentGateDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        <div class="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 space-y-2">
+          <div class="flex items-center gap-2.5">
+            <span id="studentGateDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
             <span id="studentGateTitle" class="text-sm font-bold text-white">Ready to Join Live Classroom</span>
           </div>
           <p id="studentGateDesc" class="text-xs text-slate-400 leading-relaxed">
-            Click <b>Join Session</b> below. Once your teacher enters the classroom, you will enter automatically.
+            Click <b>Join Session</b>. Once your teacher enters, you will enter the Live Classroom automatically.
           </p>
         </div>
 
-        <button id="btnStudentJoin" type="button" class="w-full py-3 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2">
+        <button id="btnStudentJoin" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2">
           <span id="btnStudentJoinText">Join Session</span>
           <span>→</span>
         </button>
@@ -83,95 +85,159 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- 2. LIVE CLASSROOM INTERFACE (Hidden until Teacher enters & joined)     -->
+  <!-- 2. STUDIO LIVE CLASSROOM INTERFACE                                     -->
   <!-- ====================================================================== -->
-  <div id="lcClassroomInterface" class="hidden flex-1 flex flex-col lg:flex-row gap-2.5 p-2.5 h-screen w-screen overflow-hidden bg-slate-950">
+  <div id="lcClassroomInterface" class="hidden flex-1 flex flex-col h-screen w-screen overflow-hidden bg-[#090d16]">
 
-    <!-- Left Small Panel: Tools, Options & Video/Audio -->
-    <aside class="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-2.5 bg-slate-900 border border-slate-800 rounded-2xl p-3 overflow-y-auto">
-      <!-- Session Status + Leave / End -->
-      <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-300">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            SESSION ON (LIVE)
-          </span>
-          <span id="lcRoomBadge" class="text-[10px] font-mono text-slate-400">—</span>
+    <!-- Top Studio Header Bar -->
+    <header class="h-13 shrink-0 px-3.5 py-2 border-b border-slate-800/90 bg-slate-900/95 backdrop-blur-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-sm shadow">♾️</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-white tracking-tight truncate">Mathipie Live Classroom</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-extrabold text-emerald-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              LIVE
+            </span>
+            <span id="lcSessionTimer" class="text-[11px] font-mono text-slate-400 hidden sm:inline">00:00</span>
+          </div>
+          <div id="lcHeaderSub" class="text-[11px] text-slate-400 truncate">—</div>
         </div>
-        <div id="lcParticipantLabel" class="text-xs font-bold text-white truncate">—</div>
-        <button id="btnLeaveOrEndSession" type="button" class="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition shadow-md">
+      </div>
+
+      <!-- Center Segmented Tool Bar -->
+      <div class="hidden md:flex items-center gap-1 bg-slate-950/90 border border-slate-800 rounded-xl p-1">
+        <button type="button" data-lc-tool="infinite-board" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition flex items-center gap-1.5">♾️ <span>Infinite Board</span></button>
+        <button type="button" data-lc-tool="multi-boards" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">🗂️ <span>Multi Boards</span></button>
+        <button type="button" data-lc-tool="whiteboard" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">🎨 <span>Whiteboard</span></button>
+        <button type="button" data-lc-tool="cobrowser" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">🌐 <span>CoBrowser</span></button>
+      </div>
+
+      <!-- Right Leave / End Button -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="lcRoomBadge" class="hidden lg:inline-block px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-mono text-slate-300">—</span>
+        <button id="btnLeaveOrEndSession" type="button" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition shadow-md shadow-rose-600/20">
           Leave Session
         </button>
       </div>
+    </header>
 
-      <!-- Workspace Tools -->
-      <div class="space-y-1.5">
-        <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace Tools</div>
-        <div class="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
-          <button type="button" data-lc-tool="infinite-board" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-indigo-950/60 border-indigo-400 text-indigo-100">
-            <span class="text-base shrink-0">♾️</span>
-            <div class="min-w-0">
-              <div class="text-xs font-bold truncate">Infinite Board</div>
-              <div class="text-[10px] text-slate-400 truncate">Default • Scroll &amp; paste images</div>
-            </div>
-          </button>
-          <button type="button" data-lc-tool="multi-boards" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800">
-            <span class="text-base shrink-0">🗂️</span>
-            <div class="min-w-0">
-              <div class="text-xs font-bold truncate">Multi Boards</div>
-              <div class="text-[10px] text-slate-400 truncate">2 or 4 side-by-side boards</div>
-            </div>
-          </button>
-          <button type="button" data-lc-tool="whiteboard" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800">
-            <span class="text-base shrink-0">🎨</span>
-            <div class="min-w-0">
-              <div class="text-xs font-bold truncate">Whiteboard</div>
-              <div class="text-[10px] text-slate-400 truncate">1:1 EduBoard synced</div>
-            </div>
-          </button>
-          <button type="button" data-lc-tool="cobrowser" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800">
-            <span class="text-base shrink-0">🌐</span>
-            <div class="min-w-0">
-              <div class="text-xs font-bold truncate">CoBrowser</div>
-              <div class="text-[10px] text-slate-400 truncate">Shared live browser</div>
-            </div>
-          </button>
-        </div>
-      </div>
+    <!-- Main Split: Left Small Panel + Right Big Workspace -->
+    <div class="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 p-2.5 overflow-hidden">
 
-      <!-- Video / Audio & Students -->
-      <div class="flex-1 min-h-[260px] flex flex-col gap-1.5">
-        <div class="px-1 flex items-center justify-between">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Video / Audio &amp; Students</span>
-          <a id="lcMeetPopOut" href="./meet.html" target="_blank" rel="noopener" class="text-[10px] font-bold text-indigo-400 hover:underline">Pop Out ↗</a>
-        </div>
-        <div class="flex-1 min-h-[240px] rounded-xl overflow-hidden border border-slate-800 bg-black">
-          <iframe id="lcMeetFrame" class="w-full h-full border-0" allow="camera; microphone; display-capture; autoplay; clipboard-write; fullscreen"></iframe>
-        </div>
-      </div>
-    </aside>
+      <!-- LEFT SMALL PANEL: Video/Audio, Students & Tools -->
+      <aside class="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-2.5 bg-slate-900/95 border border-slate-800/90 rounded-2xl p-2.5 overflow-y-auto studio-scroll">
 
-    <!-- Right Big Workspace (Infinite Board Default + Fullscreen) -->
-    <main id="lcWorkspaceWrap" class="flex-1 min-w-0 flex flex-col bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-      <div class="px-3.5 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900 shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="lcWorkspaceIcon" class="text-base">♾️</span>
-          <div class="min-w-0">
-            <div id="lcWorkspaceTitle" class="text-xs font-extrabold text-white truncate">Infinite Board — Workspace</div>
-            <div id="lcWorkspaceSub" class="text-[11px] text-slate-400 truncate">—</div>
+        <!-- Video / Audio Connection Status Pill -->
+        <div class="px-2.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="rtcStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+            <span id="rtcStatusText" class="text-[11px] font-bold text-slate-200 truncate">Connecting Audio/Video…</span>
+          </div>
+          <button id="btnReconnectRtc" type="button" title="Reconnect Audio & Video" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition shrink-0">↻ Sync</button>
+        </div>
+
+        <!-- Remote & Local Video Tiles -->
+        <div class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+          <!-- Partner Tile (Teacher or Student) -->
+          <div class="relative aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-inner">
+            <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+            <div id="remotePlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/70 p-2 text-center">
+              <div id="remoteAvatar" class="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center text-base font-extrabold text-white shadow-lg">?</div>
+              <div id="remoteWaitLabel" class="text-[11px] font-bold text-slate-200 mt-1.5 truncate max-w-full">Waiting for partner…</div>
+            </div>
+            <div class="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between pointer-events-none">
+              <span id="remoteNamePill" class="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-[10px] font-bold text-white truncate">Partner</span>
+              <span id="remoteLiveBadge" class="hidden px-1.5 py-0.5 rounded-md bg-emerald-500/90 text-[9px] font-extrabold text-white">LIVE</span>
+            </div>
+          </div>
+
+          <!-- Local Tile (You) -->
+          <div class="relative aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-inner">
+            <video id="localVideo" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+            <div id="localPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800 p-2 text-center">
+              <div id="localAvatar" class="w-11 h-11 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-base font-extrabold text-white shadow-lg">Y</div>
+              <div id="localCamLabel" class="text-[10px] font-semibold text-slate-400 mt-1">Camera Off</div>
+            </div>
+            <div class="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between pointer-events-none">
+              <span id="localNamePill" class="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-[10px] font-bold text-white truncate">You</span>
+              <span id="localMicBadge" class="px-1.5 py-0.5 rounded-md bg-slate-800/90 text-[9px] font-bold text-slate-300">Mic Off</span>
+            </div>
           </div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <div id="lcMultiToggle" class="hidden inline-flex rounded-lg border border-slate-700 overflow-hidden text-[11px] font-bold">
-            <button type="button" data-multi="2" class="lc-multi-btn px-2.5 py-1 bg-indigo-600 text-white">2 Boards</button>
-            <button type="button" data-multi="4" class="lc-multi-btn px-2.5 py-1 bg-slate-800 text-slate-300">4 Boards</button>
-          </div>
-          <button id="btnWorkspaceFullscreen" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition flex items-center gap-1">⛶ <span>Full Screen</span></button>
-          <a id="lcWorkspacePopOut" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Pop Out ↗</a>
+
+        <!-- Clean Media Controls Bar -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btnToggleMic" type="button" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-[11px] font-bold text-slate-200 transition flex items-center justify-center gap-1">
+            <span>🎙️</span><span id="micBtnLabel">Mic</span>
+          </button>
+          <button id="btnToggleCam" type="button" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-[11px] font-bold text-slate-200 transition flex items-center justify-center gap-1">
+            <span>📷</span><span id="camBtnLabel">Cam</span>
+          </button>
+          <button id="btnShareScreen" type="button" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-[11px] font-bold text-slate-200 transition flex items-center justify-center gap-1">
+            <span>🖥️</span><span>Share</span>
+          </button>
         </div>
-      </div>
-      <div id="lcWorkspaceBody" class="flex-1 min-h-0 relative bg-[#faf9f5]"></div>
-    </main>
+
+        <!-- Mobile / Left-Panel Tool Switcher -->
+        <div class="space-y-1.5 pt-1 border-t border-slate-800/90">
+          <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace Tools</div>
+          <div class="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
+            <button type="button" data-lc-tool="infinite-board" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-indigo-950/60 border-indigo-400 text-indigo-100">
+              <span class="text-base shrink-0">♾️</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">Infinite Board</div>
+                <div class="text-[10px] text-slate-400 truncate">Default • Scroll &amp; paste images</div>
+              </div>
+            </button>
+            <button type="button" data-lc-tool="multi-boards" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/40 border-slate-700/60 text-slate-200 hover:bg-slate-800">
+              <span class="text-base shrink-0">🗂️</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">Multi Boards</div>
+                <div class="text-[10px] text-slate-400 truncate">2 or 4 side-by-side boards</div>
+              </div>
+            </button>
+            <button type="button" data-lc-tool="whiteboard" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/40 border-slate-700/60 text-slate-200 hover:bg-slate-800">
+              <span class="text-base shrink-0">🎨</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">Whiteboard</div>
+                <div class="text-[10px] text-slate-400 truncate">1:1 EduBoard synced</div>
+              </div>
+            </button>
+            <button type="button" data-lc-tool="cobrowser" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/40 border-slate-700/60 text-slate-200 hover:bg-slate-800">
+              <span class="text-base shrink-0">🌐</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">CoBrowser</div>
+                <div class="text-[10px] text-slate-400 truncate">Shared live browser</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT BIG WORKSPACE -->
+      <main id="lcWorkspaceWrap" class="flex-1 min-w-0 flex flex-col bg-slate-900 border border-slate-800/90 rounded-2xl overflow-hidden shadow-xl">
+        <div class="px-3.5 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/95 shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="lcWorkspaceIcon" class="text-base">♾️</span>
+            <div class="min-w-0">
+              <div id="lcWorkspaceTitle" class="text-xs font-extrabold text-white truncate">Infinite Board — Workspace</div>
+              <div id="lcWorkspaceSub" class="text-[11px] text-slate-400 truncate">—</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <div id="lcMultiToggle" class="hidden inline-flex rounded-lg border border-slate-700 overflow-hidden text-[11px] font-bold">
+              <button type="button" data-multi="2" class="lc-multi-btn px-2.5 py-1 bg-indigo-600 text-white">2 Boards</button>
+              <button type="button" data-multi="4" class="lc-multi-btn px-2.5 py-1 bg-slate-800 text-slate-300">4 Boards</button>
+            </div>
+            <button id="btnWorkspaceFullscreen" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition flex items-center gap-1">⛶ <span>Full Screen</span></button>
+            <a id="lcWorkspacePopOut" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Pop Out ↗</a>
+          </div>
+        </div>
+        <div id="lcWorkspaceBody" class="flex-1 min-h-0 relative bg-[#faf9f5]"></div>
+      </main>
+    </div>
   </div>
 
   <!-- Toast -->
@@ -189,10 +255,36 @@
       selectedStudentId: '',
       waitingToEnter: false,
       sessionOn: false,
-      hostPeerId: '',
+      sessionStartedAt: 0,
       activeTool: 'infinite-board',
       multiCount: 2,
-      pollTimer: null
+      lobbyPollTimer: null,
+      signalPollTimer: null,
+      timerInterval: null,
+
+      // Native WebRTC state (backed by Mathipie Cloudflare Worker — zero PeerJS dependency)
+      rtcSessionId: '',
+      pc: null,
+      dc: null,
+      localStream: null,
+      screenStream: null,
+      micOn: false,
+      camOn: false,
+      screenOn: false,
+      remoteName: 'Partner',
+      remoteConnected: false,
+      appliedOfferId: '',
+      appliedAnswerId: '',
+      appliedCandidates: new Set(),
+      localCandidates: []
+    };
+
+    const RTC_CONFIG = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' }
+      ]
     };
 
     function showToast(msg) {
@@ -204,7 +296,6 @@
     }
 
     const getWhiteboardRoom = (sid) => `mp-${String(sid || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
-    const getMeetRoom = (sid) => `mpmeet-${String(sid || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 27)}-lc`;
     const getCoBrowserRoom = (sid) => `MPCB-${String(sid || 'guest').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
 
     function getContext() {
@@ -215,7 +306,6 @@
       const infRoom = `LC${roomBase}`;
       const wbRoom = getWhiteboardRoom(targetSid);
       const cbRoom = getCoBrowserRoom(targetSid);
-      const meetRoom = getMeetRoom(targetSid);
       const roomLabel = state.isTeacher && activeStudent ? `${activeStudent.full_name}` : `${u.fullName || 'Student'} ↔ Teacher`;
       const role = state.isTeacher ? 'teacher' : 'student';
       const name = u.fullName || (state.isTeacher ? 'Teacher' : 'Student');
@@ -247,20 +337,261 @@
       cbUrl.searchParams.set('name', name);
       cbUrl.searchParams.set('autoJoin', '1');
 
-      const meetUrl = new URL('./meet.html', location.href);
-      meetUrl.searchParams.set('room', meetRoom);
-      meetUrl.searchParams.set('wbRoom', wbRoom);
-      meetUrl.searchParams.set('cbRoom', cbRoom);
-      meetUrl.searchParams.set('roomLabel', roomLabel);
-      meetUrl.searchParams.set('role', role);
-      meetUrl.searchParams.set('name', name);
-      meetUrl.searchParams.set('uid', uid);
-      meetUrl.searchParams.set('direct', '1');
-      meetUrl.searchParams.set('autoJoin', '1');
-      if (state.hostPeerId) meetUrl.searchParams.set('hostPeerId', state.hostPeerId);
-      meetUrl.searchParams.set('v', '20261231lc5');
+      return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
+    }
 
-      return { targetSid, infRoom, wbRoom, cbRoom, meetRoom, roomLabel, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString(), meetUrl: meetUrl.toString() };
+    function setRtcStatus(kind, text) {
+      const dot = document.getElementById('rtcStatusDot');
+      const label = document.getElementById('rtcStatusText');
+      label.textContent = text;
+      if (kind === 'live') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+      } else if (kind === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400 shrink-0';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+      }
+    }
+
+    function updateMediaButtonsUI() {
+      const micBtn = document.getElementById('btnToggleMic');
+      const camBtn = document.getElementById('btnToggleCam');
+      const scrBtn = document.getElementById('btnShareScreen');
+      const micBadge = document.getElementById('localMicBadge');
+      const camLabel = document.getElementById('localCamLabel');
+
+      micBtn.className = `py-2 px-2 rounded-xl border text-[11px] font-bold transition flex items-center justify-center gap-1 ${state.micOn ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300' : 'bg-slate-800 hover:bg-slate-700 border-slate-700/80 text-slate-300'}`;
+      document.getElementById('micBtnLabel').textContent = state.micOn ? 'Mic On' : 'Mic Off';
+      micBadge.textContent = state.micOn ? 'Mic On' : 'Mic Off';
+      micBadge.className = `px-1.5 py-0.5 rounded-md text-[9px] font-bold ${state.micOn ? 'bg-emerald-600 text-white' : 'bg-slate-800/90 text-slate-300'}`;
+
+      camBtn.className = `py-2 px-2 rounded-xl border text-[11px] font-bold transition flex items-center justify-center gap-1 ${state.camOn ? 'bg-indigo-600/25 border-indigo-500/50 text-indigo-200' : 'bg-slate-800 hover:bg-slate-700 border-slate-700/80 text-slate-300'}`;
+      document.getElementById('camBtnLabel').textContent = state.camOn ? 'Cam On' : 'Cam Off';
+      camLabel.textContent = state.camOn ? 'Camera Active' : 'Camera Off';
+
+      scrBtn.className = `py-2 px-2 rounded-xl border text-[11px] font-bold transition flex items-center justify-center gap-1 ${state.screenOn ? 'bg-sky-600/25 border-sky-500/50 text-sky-200' : 'bg-slate-800 hover:bg-slate-700 border-slate-700/80 text-slate-300'}`;
+    }
+
+    async function initLocalMedia(wantVideo = true, wantAudio = true) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: wantVideo, audio: wantAudio });
+        state.localStream = stream;
+        state.micOn = stream.getAudioTracks().length > 0;
+        state.camOn = stream.getVideoTracks().length > 0;
+        const lv = document.getElementById('localVideo');
+        lv.srcObject = stream;
+        lv.classList.toggle('hidden', !state.camOn);
+        document.getElementById('localPlaceholder').classList.toggle('hidden', state.camOn);
+      } catch {
+        try {
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.localStream = audioOnly;
+          state.micOn = true;
+          state.camOn = false;
+        } catch {
+          state.localStream = new MediaStream();
+          state.micOn = false;
+          state.camOn = false;
+        }
+      }
+      updateMediaButtonsUI();
+    }
+
+    function sendRtcData(payload) {
+      if (state.dc && state.dc.readyState === 'open') {
+        try { state.dc.send(JSON.stringify(payload)); } catch {}
+      }
+    }
+
+    function syncRemoteConnectedUI(name, hasVideo) {
+      state.remoteConnected = true;
+      if (name) state.remoteName = name;
+      document.getElementById('remoteNamePill').textContent = state.remoteName;
+      document.getElementById('remoteAvatar').textContent = (state.remoteName || 'P').charAt(0).toUpperCase();
+      document.getElementById('remoteLiveBadge').classList.remove('hidden');
+      document.getElementById('remoteWaitLabel').textContent = `${state.remoteName} connected`;
+      document.getElementById('remoteVideo').classList.toggle('hidden', !hasVideo);
+      document.getElementById('remotePlaceholder').classList.toggle('hidden', hasVideo);
+      setRtcStatus('live', `${state.remoteName} connected`);
+    }
+
+    function resetRemoteUI() {
+      state.remoteConnected = false;
+      document.getElementById('remoteVideo').classList.add('hidden');
+      document.getElementById('remotePlaceholder').classList.remove('hidden');
+      document.getElementById('remoteLiveBadge').classList.add('hidden');
+      document.getElementById('remoteWaitLabel').textContent = state.isTeacher ? 'Waiting for student…' : 'Connecting to teacher…';
+      setRtcStatus('waiting', state.isTeacher ? 'Waiting for student…' : 'Connecting to teacher…');
+    }
+
+    function cleanupWebRTC() {
+      clearInterval(state.signalPollTimer);
+      state.signalPollTimer = null;
+      if (state.dc) { try { state.dc.close(); } catch {} state.dc = null; }
+      if (state.pc) { try { state.pc.close(); } catch {} state.pc = null; }
+      state.appliedOfferId = '';
+      state.appliedAnswerId = '';
+      state.appliedCandidates = new Set();
+      state.localCandidates = [];
+      resetRemoteUI();
+    }
+
+    function attachDataChannel(dc) {
+      state.dc = dc;
+      dc.onopen = () => {
+        sendRtcData({ type: 'HELLO', name: state.user?.fullName || (state.isTeacher ? 'Teacher' : 'Student') });
+        syncRemoteConnectedUI(state.remoteName, !document.getElementById('remoteVideo').classList.contains('hidden'));
+      };
+      dc.onmessage = (e) => {
+        try {
+          const msg = JSON.parse(e.data);
+          if (msg.type === 'HELLO') {
+            const rv = document.getElementById('remoteVideo');
+            const hasVid = Boolean(rv.srcObject && rv.srcObject.getVideoTracks().some((t) => t.readyState === 'live'));
+            syncRemoteConnectedUI(msg.name || 'Partner', hasVid);
+          } else if (msg.type === 'MEDIA_PING') {
+            const rv = document.getElementById('remoteVideo');
+            const hasVid = Boolean(msg.camOn && rv.srcObject && rv.srcObject.getVideoTracks().length);
+            syncRemoteConnectedUI(msg.name || state.remoteName, hasVid);
+          }
+        } catch {}
+      };
+    }
+
+    async function pushMySignal() {
+      const ctx = getContext();
+      if (!ctx.targetSid || !state.pc?.localDescription) return;
+      const payload = {
+        sessionId: state.rtcSessionId,
+        name: ctx.name,
+        sdp: state.pc.localDescription.toJSON ? state.pc.localDescription.toJSON() : { type: state.pc.localDescription.type, sdp: state.pc.localDescription.sdp },
+        candidates: state.localCandidates.slice(-20),
+        updatedAt: Date.now()
+      };
+      try {
+        await hub.saveLiveClassroomSignal(ctx.targetSid, payload);
+      } catch {}
+    }
+
+    async function startNativeWebRTC() {
+      cleanupWebRTC();
+      const ctx = getContext();
+      if (!ctx.targetSid) return;
+
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      state.pc = pc;
+
+      if (state.localStream) {
+        state.localStream.getTracks().forEach((track) => pc.addTrack(track, state.localStream));
+      }
+
+      pc.ontrack = (event) => {
+        const stream = event.streams?.[0] || new MediaStream([event.track]);
+        const rv = document.getElementById('remoteVideo');
+        rv.srcObject = stream;
+        rv.play().catch(() => {});
+        const hasVid = stream.getVideoTracks().length > 0;
+        syncRemoteConnectedUI(state.remoteName, hasVid);
+        event.track.onunmute = () => {
+          syncRemoteConnectedUI(state.remoteName, stream.getVideoTracks().length > 0);
+        };
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          const rv = document.getElementById('remoteVideo');
+          const hasVid = Boolean(rv.srcObject && rv.srcObject.getVideoTracks().some((t) => t.readyState === 'live'));
+          syncRemoteConnectedUI(state.remoteName, hasVid);
+        } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+          setRtcStatus('waiting', 'Reconnecting WebRTC…');
+        }
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          state.localCandidates.push(event.candidate.toJSON());
+          pushMySignal();
+        }
+      };
+
+      if (state.isTeacher) {
+        state.rtcSessionId = `lc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const dc = pc.createDataChannel('lc-sync', { ordered: true });
+        attachDataChannel(dc);
+
+        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+        await pc.setLocalDescription(offer);
+        await pushMySignal();
+        setRtcStatus('waiting', 'Ready • Waiting for student…');
+      } else {
+        pc.ondatachannel = (event) => attachDataChannel(event.channel);
+        setRtcStatus('waiting', 'Looking for teacher signal…');
+      }
+
+      // Poll our Cloudflare Worker signaling every 1.5s
+      const pollSignal = async () => {
+        if (!state.sessionOn || !state.pc) return;
+        try {
+          // Student also checks if teacher ended the session
+          if (!state.isTeacher) {
+            const mRes = await hub.getMeetState();
+            if (mRes.ok && mRes.value?.status === 'ended') {
+              exitToLobby('Teacher ended the Live Classroom session.');
+              return;
+            }
+          }
+
+          const res = await hub.getLiveClassroomSignal(ctx.targetSid);
+          if (!res.ok) return;
+
+          if (state.isTeacher) {
+            const ans = res.studentSignal;
+            if (ans && ans.sessionId === state.rtcSessionId && ans.sdp) {
+              if (ans.name) state.remoteName = ans.name;
+              const ansKey = `${ans.sessionId}_${ans.updatedAt}`;
+              if (!state.appliedAnswerId && state.pc.signalingState === 'have-local-offer') {
+                state.appliedAnswerId = ansKey;
+                await state.pc.setRemoteDescription(new RTCSessionDescription(ans.sdp));
+              }
+              for (const c of ans.candidates || []) {
+                const cKey = JSON.stringify(c);
+                if (!state.appliedCandidates.has(cKey) && state.pc.remoteDescription) {
+                  state.appliedCandidates.add(cKey);
+                  try { await state.pc.addIceCandidate(new RTCIceCandidate(c)); } catch {}
+                }
+              }
+            }
+          } else {
+            const off = res.teacherSignal;
+            if (off && off.sdp && off.sessionId) {
+              if (off.name) state.remoteName = off.name;
+              if (state.appliedOfferId !== off.sessionId) {
+                if (state.appliedOfferId && state.appliedOfferId !== off.sessionId) {
+                  // Teacher restarted session — re-init peer connection cleanly
+                  await startNativeWebRTC();
+                  return;
+                }
+                state.appliedOfferId = off.sessionId;
+                state.rtcSessionId = off.sessionId;
+                await state.pc.setRemoteDescription(new RTCSessionDescription(off.sdp));
+                const answer = await state.pc.createAnswer();
+                await state.pc.setLocalDescription(answer);
+                await pushMySignal();
+              }
+              for (const c of off.candidates || []) {
+                const cKey = JSON.stringify(c);
+                if (!state.appliedCandidates.has(cKey) && state.pc.remoteDescription) {
+                  state.appliedCandidates.add(cKey);
+                  try { await state.pc.addIceCandidate(new RTCIceCandidate(c)); } catch {}
+                }
+              }
+            }
+          }
+        } catch {}
+      };
+
+      await pollSignal();
+      state.signalPollTimer = setInterval(pollSignal, 1500);
     }
 
     function renderWorkspace() {
@@ -303,27 +634,56 @@
       }
     }
 
-    function enterLiveClassroomUI() {
+    function setActiveTool(toolId) {
+      state.activeTool = toolId;
+      document.querySelectorAll('.lc-tool-btn').forEach((b) => {
+        const active = b.dataset.lcTool === toolId;
+        b.className = `lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 ${active ? 'bg-indigo-950/60 border-indigo-400 text-indigo-100' : 'bg-slate-800/40 border-slate-700/60 text-slate-200 hover:bg-slate-800'}`;
+      });
+      document.querySelectorAll('.lc-top-tool').forEach((b) => {
+        const active = b.dataset.lcTool === toolId;
+        b.className = `lc-top-tool px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 ${active ? 'font-bold bg-indigo-600 text-white' : 'font-semibold text-slate-300 hover:text-white'}`;
+      });
+      renderWorkspace();
+    }
+
+    async function enterLiveClassroomUI() {
       state.sessionOn = true;
       state.waitingToEnter = false;
+      state.sessionStartedAt = Date.now();
       const ctx = getContext();
 
       document.getElementById('lcLobbyScreen').classList.add('hidden');
       document.getElementById('lcClassroomInterface').classList.remove('hidden');
 
       document.getElementById('lcRoomBadge').textContent = ctx.infRoom;
-      document.getElementById('lcParticipantLabel').textContent = ctx.roomLabel;
+      document.getElementById('lcHeaderSub').textContent = ctx.roomLabel;
+      document.getElementById('localNamePill').textContent = `${ctx.name} (You)`;
+      document.getElementById('localAvatar').textContent = ctx.name.charAt(0).toUpperCase();
       document.getElementById('btnLeaveOrEndSession').textContent = state.isTeacher ? 'End Session (Teacher)' : 'Leave Session';
-      document.getElementById('lcMeetPopOut').href = ctx.meetUrl;
-      document.getElementById('lcMeetFrame').src = ctx.meetUrl;
+
+      clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        const sec = Math.floor((Date.now() - state.sessionStartedAt) / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(sec % 60).padStart(2, '0');
+        document.getElementById('lcSessionTimer').textContent = `${mm}:${ss}`;
+      }, 1000);
 
       renderWorkspace();
+      await initLocalMedia(true, true);
+      await startNativeWebRTC();
     }
 
     function exitToLobby(reasonMsg) {
       state.sessionOn = false;
       state.waitingToEnter = false;
-      document.getElementById('lcMeetFrame').src = 'about:blank';
+      clearInterval(state.timerInterval);
+      cleanupWebRTC();
+      if (state.localStream) {
+        state.localStream.getTracks().forEach((t) => t.stop());
+        state.localStream = null;
+      }
       document.getElementById('lcWorkspaceBody').innerHTML = '';
       document.getElementById('lcClassroomInterface').classList.add('hidden');
       document.getElementById('lcLobbyScreen').classList.remove('hidden');
@@ -348,52 +708,34 @@
       } else if (teacherLive) {
         dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
         title.textContent = 'Teacher is Inside Live Classroom!';
-        desc.textContent = 'Click Join Session to enter the Live Classroom immediately.';
-        joinText.textContent = 'Join Live Classroom Now';
-        joinBtn.className = 'w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2';
+        desc.textContent = 'Your teacher is live now. Click below to enter immediately.';
+        joinText.textContent = 'Enter Live Classroom Now';
+        joinBtn.className = 'w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2';
         joinBtn.classList.remove('hidden');
         cancelBtn.classList.add('hidden');
       } else {
         dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
         title.textContent = 'Ready to Join Live Classroom';
-        desc.innerHTML = 'Click <b>Join Session</b> below. Once your teacher enters the classroom, you will enter automatically.';
+        desc.innerHTML = 'Click <b>Join Session</b>. Once your teacher enters, you will enter the Live Classroom automatically.';
         joinText.textContent = 'Join Session';
-        joinBtn.className = 'w-full py-3 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2';
+        joinBtn.className = 'w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2';
         joinBtn.classList.remove('hidden');
         cancelBtn.classList.add('hidden');
       }
     }
 
-    async function pollStudentSessionState() {
-      if (state.isTeacher) return;
+    async function pollLobbyStudentState() {
+      if (state.isTeacher || state.sessionOn) return;
       try {
         const res = await hub.getMeetState();
         if (!res.ok) return;
         const ses = res.value || null;
         const teacherLive = Boolean(ses && ses.status === 'live');
-        const teacherEnded = Boolean(ses && ses.status === 'ended');
-        if (ses && ses.hostPeerId && ses.hostPeerId !== state.hostPeerId) {
-          state.hostPeerId = ses.hostPeerId;
-          const mf = document.getElementById('lcMeetFrame');
-          if (mf && mf.contentWindow && state.sessionOn) {
-            mf.contentWindow.postMessage({ type: 'MEET_HOST_PEER_UPDATE', hostPeerId: state.hostPeerId }, location.origin);
-          }
-        }
-
-        if (state.sessionOn) {
-          // Stay ON unless Teacher explicitly ended the session (or student clicked Leave)
-          if (teacherEnded) {
-            exitToLobby('Teacher ended the Live Classroom session.');
-          }
-          return;
-        }
-
         if (state.waitingToEnter && teacherLive) {
-          enterLiveClassroomUI();
+          await enterLiveClassroomUI();
           showToast('Teacher entered! Joining Live Classroom…');
           return;
         }
-
         updateStudentLobbyUI(teacherLive);
       } catch {}
     }
@@ -407,16 +749,9 @@
       sel.innerHTML = list.map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === state.selectedStudentId ? 'selected' : ''}>${s.meet_live ? '● ' : ''}${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('');
     }
 
-    // Tool switching
-    document.querySelectorAll('.lc-tool-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.activeTool = btn.dataset.lcTool;
-        document.querySelectorAll('.lc-tool-btn').forEach((b) => {
-          const active = b.dataset.lcTool === state.activeTool;
-          b.className = `lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 ${active ? 'bg-indigo-950/60 border-indigo-400 text-indigo-100' : 'bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800'}`;
-        });
-        renderWorkspace();
-      });
+    // Event bindings
+    document.querySelectorAll('[data-lc-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => setActiveTool(btn.dataset.lcTool));
     });
 
     document.querySelectorAll('.lc-multi-btn').forEach((btn) => {
@@ -436,14 +771,70 @@
       else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
     });
 
+    document.getElementById('btnReconnectRtc').addEventListener('click', () => {
+      startNativeWebRTC();
+      showToast('Refreshing Audio/Video connection…');
+    });
+
+    document.getElementById('btnToggleMic').addEventListener('click', async () => {
+      if (!state.localStream || !state.localStream.getAudioTracks().length) {
+        await initLocalMedia(state.camOn, true);
+        await startNativeWebRTC();
+        return;
+      }
+      state.micOn = !state.micOn;
+      state.localStream.getAudioTracks().forEach((t) => { t.enabled = state.micOn; });
+      updateMediaButtonsUI();
+    });
+
+    document.getElementById('btnToggleCam').addEventListener('click', async () => {
+      if (!state.localStream || !state.localStream.getVideoTracks().length) {
+        await initLocalMedia(true, true);
+        await startNativeWebRTC();
+        return;
+      }
+      state.camOn = !state.camOn;
+      state.localStream.getVideoTracks().forEach((t) => { t.enabled = state.camOn; });
+      document.getElementById('localVideo').classList.toggle('hidden', !state.camOn);
+      document.getElementById('localPlaceholder').classList.toggle('hidden', state.camOn);
+      updateMediaButtonsUI();
+      sendRtcData({ type: 'MEDIA_PING', name: state.user?.fullName, camOn: state.camOn });
+    });
+
+    document.getElementById('btnShareScreen').addEventListener('click', async () => {
+      try {
+        if (!state.screenOn) {
+          const scr = await navigator.mediaDevices.getDisplayMedia({ video: true });
+          const scrTrack = scr.getVideoTracks()[0];
+          state.screenStream = scr;
+          state.screenOn = true;
+          const sender = state.pc?.getSenders().find((s) => s.track && s.track.kind === 'video');
+          if (sender) await sender.replaceTrack(scrTrack);
+          document.getElementById('localVideo').srcObject = scr;
+          document.getElementById('localVideo').classList.remove('hidden');
+          document.getElementById('localPlaceholder').classList.add('hidden');
+          scrTrack.onended = async () => {
+            state.screenOn = false;
+            const camTrack = state.localStream?.getVideoTracks()[0];
+            if (sender && camTrack) await sender.replaceTrack(camTrack);
+            document.getElementById('localVideo').srcObject = state.localStream;
+            updateMediaButtonsUI();
+          };
+          updateMediaButtonsUI();
+        } else {
+          state.screenStream?.getTracks().forEach((t) => t.stop());
+          state.screenOn = false;
+          updateMediaButtonsUI();
+        }
+      } catch {
+        showToast('Screen share cancelled.');
+      }
+    });
+
     document.getElementById('btnLeaveOrEndSession').addEventListener('click', async () => {
       if (state.isTeacher && state.selectedStudentId) {
         try {
-          await hub.teacherSaveMeet(state.selectedStudentId, {
-            status: 'ended',
-            hostName: state.user?.fullName || 'Teacher',
-            updatedAt: Date.now()
-          });
+          await hub.teacherSaveMeet(state.selectedStudentId, { status: 'ended', hostName: state.user?.fullName || 'Teacher', updatedAt: Date.now() });
         } catch {}
         exitToLobby('Live Classroom session ended.');
       } else {
@@ -455,22 +846,17 @@
       state.selectedStudentId = document.getElementById('lobbyStudentSelect').value;
       if (!state.selectedStudentId) return showToast('Please select a student first.');
       try {
-        await hub.teacherSaveMeet(state.selectedStudentId, {
-          status: 'live',
-          hostName: state.user?.fullName || 'Teacher',
-          updatedAt: Date.now()
-        });
+        await hub.teacherSaveMeet(state.selectedStudentId, { status: 'live', hostName: state.user?.fullName || 'Teacher', updatedAt: Date.now() });
       } catch {}
-      enterLiveClassroomUI();
+      await enterLiveClassroomUI();
     });
 
     document.getElementById('btnStudentJoin').addEventListener('click', async () => {
       state.waitingToEnter = true;
       try {
         const res = await hub.getMeetState();
-        const ses = res.ok ? res.value : null;
-        if (ses && ses.status === 'live') {
-          enterLiveClassroomUI();
+        if (res.ok && res.value?.status === 'live') {
+          await enterLiveClassroomUI();
           return;
         }
       } catch {}
@@ -482,40 +868,8 @@
       updateStudentLobbyUI(false);
     });
 
-    document.getElementById('lobbyStudentSearch').addEventListener('input', (e) => {
-      renderTeacherStudentOptions(e.target.value);
-    });
-    document.getElementById('lobbyStudentSelect').addEventListener('change', (e) => {
-      state.selectedStudentId = e.target.value;
-    });
-
-    window.addEventListener('message', async (event) => {
-      if (event.origin !== location.origin) return;
-      const msg = event.data;
-      if (!msg || typeof msg !== 'object') return;
-      const meetFrame = document.getElementById('lcMeetFrame');
-      if (!meetFrame || event.source !== meetFrame.contentWindow) return;
-
-      if (msg.type === 'MEET_OPEN_WHITEBOARD') {
-        document.querySelector('[data-lc-tool="whiteboard"]')?.click();
-      } else if (msg.type === 'MEET_ATTENDANCE_TICK' && !state.isTeacher) {
-        try { await hub.meetHeartbeat(msg.deltaSec || 30); } catch {}
-      } else if (msg.type === 'MEET_SESSION_STATUS') {
-        if (msg.status === 'live' && state.isTeacher && state.selectedStudentId && msg.hostPeerId) {
-          state.hostPeerId = msg.hostPeerId;
-          try {
-            await hub.teacherSaveMeet(state.selectedStudentId, { status: 'live', hostName: state.user?.fullName || 'Teacher', hostPeerId: msg.hostPeerId, updatedAt: Date.now() });
-          } catch {}
-        } else if (msg.status === 'ended') {
-          if (state.isTeacher && state.selectedStudentId) {
-            try {
-              await hub.teacherSaveMeet(state.selectedStudentId, { status: 'ended', hostName: state.user?.fullName || 'Teacher', updatedAt: Date.now() });
-            } catch {}
-          }
-          exitToLobby('Session ended.');
-        }
-      }
-    });
+    document.getElementById('lobbyStudentSearch').addEventListener('input', (e) => renderTeacherStudentOptions(e.target.value));
+    document.getElementById('lobbyStudentSelect').addEventListener('change', (e) => { state.selectedStudentId = e.target.value; });
 
     window.addEventListener('DOMContentLoaded', async () => {
       if (!hub || !hub.isAuthenticated()) {
@@ -537,8 +891,8 @@
         renderTeacherStudentOptions();
       } else {
         document.getElementById('lobbyStudentBox').classList.remove('hidden');
-        await pollStudentSessionState();
-        state.pollTimer = setInterval(pollStudentSessionState, 3000);
+        await pollLobbyStudentState();
+        state.lobbyPollTimer = setInterval(pollLobbyStudentState, 2500);
       }
     });
   </script>

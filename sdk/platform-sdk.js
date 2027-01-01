@@ -502,6 +502,10 @@
       apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}`),
     teacherSaveMeet: (studentId, value) =>
       apiFetch(`/api/teacher/meet/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
+    getLiveClassroomSignal: (studentId) =>
+      apiFetch(`/api/live-classroom/signal${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ''}`),
+    saveLiveClassroomSignal: (studentId, signal) =>
+      apiFetch('/api/live-classroom/signal', { method: 'PUT', body: { studentId, signal } }),
     meetHeartbeat: (deltaSec = 30) =>
       apiFetch('/api/meet/heartbeat', { method: 'POST', body: { deltaSec } }),
     teacherMeetHeartbeat: (studentId, deltaSec = 30) =>
