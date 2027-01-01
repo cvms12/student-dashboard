@@ -417,9 +417,91 @@
       scrBtn.className = `py-2 px-2 rounded-xl border text-[11px] font-bold transition flex items-center justify-center gap-1 ${state.screenOn ? 'bg-sky-600/25 border-sky-500/50 text-sky-200' : 'bg-slate-800 hover:bg-slate-700 border-slate-700/80 text-slate-300'}`;
     }
 
+    async function loadSelfieSegmentation() {
+      if (window.SelfieSegmentation) return window.SelfieSegmentation;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js';
+        s.crossOrigin = 'anonymous';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+      return window.SelfieSegmentation;
+    }
+
+    async function applyTeacherVirtualBackdrop(rawStream) {
+      const videoTracks = rawStream.getVideoTracks();
+      if (!videoTracks.length) return rawStream;
+      try {
+        const SelfieSeg = await loadSelfieSegmentation();
+        if (!SelfieSeg) return rawStream;
+
+        const bgImg = new Image();
+        bgImg.crossOrigin = 'anonymous';
+        await new Promise((res) => {
+          bgImg.onload = res;
+          bgImg.onerror = res;
+          bgImg.src = './assets/mathipie-backdrop.png?v=20270101';
+        });
+
+        const srcVid = document.createElement('video');
+        srcVid.muted = true;
+        srcVid.playsInline = true;
+        srcVid.srcObject = new MediaStream([videoTracks[0]]);
+        await srcVid.play().catch(() => {});
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 360;
+        const ctx = canvas.getContext('2d');
+
+        const seg = new SelfieSeg({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+        });
+        seg.setOptions({ modelSelection: 1 });
+        seg.onResults((results) => {
+          if (!state.vbActive) return;
+          ctx.save();
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(results.segmentationMask, 0, 0, canvas.width, canvas.height);
+          ctx.globalCompositeOperation = 'source-in';
+          ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+          ctx.globalCompositeOperation = 'destination-over';
+          if (bgImg.complete && bgImg.naturalWidth > 0) {
+            ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+          } else {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          ctx.restore();
+        });
+
+        state.vbActive = true;
+        state.rawCamStream = rawStream;
+        const pump = async () => {
+          if (!state.vbActive) return;
+          if (state.camOn && srcVid.readyState >= 2) {
+            try { await seg.send({ image: srcVid }); } catch {}
+          }
+          requestAnimationFrame(pump);
+        };
+        requestAnimationFrame(pump);
+
+        const outStream = canvas.captureStream(24);
+        rawStream.getAudioTracks().forEach((t) => outStream.addTrack(t));
+        return outStream;
+      } catch {
+        return rawStream;
+      }
+    }
+
     async function initLocalMedia(wantVideo = true, wantAudio = true) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: wantVideo, audio: wantAudio });
+        const rawStream = await navigator.mediaDevices.getUserMedia({ video: wantVideo, audio: wantAudio });
+        const stream = (state.isTeacher && wantVideo && rawStream.getVideoTracks().length)
+          ? await applyTeacherVirtualBackdrop(rawStream)
+          : rawStream;
         state.localStream = stream;
         state.micOn = stream.getAudioTracks().length > 0;
         state.camOn = stream.getVideoTracks().length > 0;
@@ -1089,6 +1171,11 @@
       clearPersistedSession();
       clearInterval(state.timerInterval);
       cleanupWebRTC();
+      state.vbActive = false;
+      if (state.rawCamStream) {
+        state.rawCamStream.getTracks().forEach((t) => t.stop());
+        state.rawCamStream = null;
+      }
       if (state.localStream) {
         state.localStream.getTracks().forEach((t) => t.stop());
         state.localStream = null;
