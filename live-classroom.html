@@ -371,7 +371,7 @@
       cbUrl.searchParams.set('role', role);
       cbUrl.searchParams.set('name', name);
       cbUrl.searchParams.set('autoJoin', '1');
-      cbUrl.searchParams.set('v', '20270101cb4');
+      cbUrl.searchParams.set('v', '20270101cb5');
 
       return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
     }
@@ -575,6 +575,7 @@
           const rv = document.getElementById('remoteVideo');
           const hasVid = Boolean(rv.srcObject && rv.srcObject.getVideoTracks().some((t) => t.readyState === 'live'));
           syncRemoteConnectedUI(state.remoteName, hasVid);
+          notifyCoBrowserBridgeStatus(true);
         } else if (pc.iceConnectionState === 'failed') {
           setRtcStatus('error');
           setTimeout(() => {
@@ -630,13 +631,13 @@
             if (mRes.ok && mRes.value?.activeTool) {
               applyTeacherToolSync(mRes.value.activeTool, mRes.value.multiCount);
             }
-            if (state.activeTool === 'cobrowser') {
+            if (state.activeTool === 'cobrowser' && state.cbFrameReady) {
               try {
                 const cbRes = await hub.getCoBrowserState();
                 if (cbRes.ok && cbRes.value?.packet && Number(cbRes.value.updatedAt || 0) > Number(state.lastCbCloudTs || 0)) {
-                  state.lastCbCloudTs = Number(cbRes.value.updatedAt || Date.now());
                   const cbFrame = document.getElementById('lcCoBrowserFrame');
                   if (cbFrame && cbFrame.contentWindow) {
+                    state.lastCbCloudTs = Number(cbRes.value.updatedAt || Date.now());
                     cbFrame.contentWindow.postMessage({ type: 'LC_RTC_STATUS', connected: true }, '*');
                     cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: cbRes.value.packet }, '*');
                   }
@@ -733,11 +734,9 @@
       } else if (state.activeTool === 'whiteboard') {
         body.innerHTML = `<iframe src="${esc(ctx.wbUrl)}" class="w-full h-full border-0 bg-slate-950" allow="fullscreen"></iframe>`;
       } else if (state.activeTool === 'cobrowser') {
+        state.cbFrameReady = false;
+        state.lastCbCloudTs = 0;
         body.innerHTML = `<iframe id="lcCoBrowserFrame" src="${esc(ctx.cbUrl)}" class="w-full h-full border-0 bg-slate-950" allow="camera; microphone; display-capture; fullscreen"></iframe>`;
-        const cbFrame = document.getElementById('lcCoBrowserFrame');
-        if (cbFrame) {
-          cbFrame.addEventListener('load', () => notifyCoBrowserBridgeStatus(state.dc?.readyState === 'open'));
-        }
       } else {
         body.innerHTML = `<iframe src="${esc(ctx.buildInfUrl())}" class="w-full h-full border-0 bg-[#faf9f5]" allow="camera; microphone; clipboard-read; clipboard-write; fullscreen"></iframe>`;
       }
@@ -750,11 +749,26 @@
       }
     }
 
-    window.addEventListener('message', (event) => {
+    window.addEventListener('message', async (event) => {
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'CB_READY') {
-        notifyCoBrowserBridgeStatus(state.dc?.readyState === 'open' || state.remoteConnected);
+        state.cbFrameReady = true;
+        const rtcLive = Boolean(state.dc?.readyState === 'open' || state.remoteConnected || state.pc?.iceConnectionState === 'connected' || state.pc?.iceConnectionState === 'completed');
+        notifyCoBrowserBridgeStatus(rtcLive);
+        if (!state.isTeacher) {
+          try {
+            const cbRes = await hub.getCoBrowserState();
+            if (cbRes.ok && cbRes.value?.packet) {
+              const cbFrame = document.getElementById('lcCoBrowserFrame');
+              if (cbFrame && cbFrame.contentWindow) {
+                state.lastCbCloudTs = Number(cbRes.value.updatedAt || Date.now());
+                cbFrame.contentWindow.postMessage({ type: 'LC_RTC_STATUS', connected: true }, '*');
+                cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: cbRes.value.packet }, '*');
+              }
+            }
+          } catch {}
+        }
       } else if (msg.type === 'CB_SYNC_OUT' && msg.packet) {
         sendRtcData({ type: 'CB_SYNC', packet: msg.packet });
         if (state.isTeacher && state.selectedStudentId && ['SYNC_STATE', 'NAVIGATE', 'MODE', 'REMOTE_CONTROL_TOGGLE', 'COPLAY'].includes(msg.packet.type)) {
