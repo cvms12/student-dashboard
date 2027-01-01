@@ -409,11 +409,22 @@
 
       <!-- Color & Stroke Width Sub-Palette -->
       <div id="penPalette" class="glass-panel rounded-2xl p-1.5 flex flex-col items-center gap-1.5">
-        <button data-color="#1e293b" title="Charcoal Ink" class="color-swatch w-5 h-5 rounded-full bg-slate-800 ring-2 ring-offset-2 ring-blue-500 transition-transform scale-105"></button>
+        <button data-color="#1e293b" title="Charcoal Ink" class="color-swatch teacher-only-color w-5 h-5 rounded-full bg-slate-800 ring-2 ring-offset-2 ring-blue-500 transition-transform scale-105"></button>
         <button data-color="#2563eb" title="Royal Blue" class="color-swatch w-5 h-5 rounded-full bg-blue-600 hover:scale-110 transition-transform"></button>
-        <button data-color="#e11d48" title="Crimson Red" class="color-swatch w-5 h-5 rounded-full bg-rose-600 hover:scale-110 transition-transform"></button>
+        <button data-color="#e11d48" title="Crimson Red" class="color-swatch teacher-only-color w-5 h-5 rounded-full bg-rose-600 hover:scale-110 transition-transform"></button>
         <button data-color="#059669" title="Emerald Green" class="color-swatch w-5 h-5 rounded-full bg-emerald-600 hover:scale-110 transition-transform"></button>
-        <button data-color="#d97706" title="Amber Highlighter" class="color-swatch w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform"></button>
+        <button data-color="#d97706" title="Amber Highlighter" class="color-swatch teacher-only-color w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform"></button>
+        <div id="teacherAdvancedColorWrap" class="flex flex-col items-center gap-1.5 pt-1 border-t border-slate-200 w-full">
+          <div class="grid grid-cols-2 gap-1">
+            <button data-color="#7c3aed" title="Violet" class="color-swatch w-4 h-4 rounded-full bg-violet-600 hover:scale-110 transition-transform"></button>
+            <button data-color="#ea580c" title="Orange" class="color-swatch w-4 h-4 rounded-full bg-orange-600 hover:scale-110 transition-transform"></button>
+            <button data-color="#0891b2" title="Cyan" class="color-swatch w-4 h-4 rounded-full bg-cyan-600 hover:scale-110 transition-transform"></button>
+            <button data-color="#db2777" title="Pink" class="color-swatch w-4 h-4 rounded-full bg-pink-600 hover:scale-110 transition-transform"></button>
+          </div>
+          <label title="Advanced Custom Color Picker" class="w-6 h-5 rounded-lg border border-slate-300 overflow-hidden cursor-pointer flex items-center justify-center bg-gradient-to-tr from-rose-400 via-amber-300 to-indigo-500">
+            <input id="customColorPicker" type="color" value="#1e293b" class="opacity-0 w-full h-full cursor-pointer" />
+          </label>
+        </div>
         <div class="w-4 h-[1px] bg-slate-200 my-0.5"></div>
         <div class="flex flex-col items-center gap-0.5 w-full px-0.5" title="Pen Size (1–10)">
           <span class="text-[9px] font-bold text-slate-400">PEN <b id="penSizeLabel" class="text-slate-700">3</b></span>
@@ -918,6 +929,18 @@
       document.getElementById('btnLoadDemoLesson')?.classList.toggle('hidden', !isTeacherUser);
       document.getElementById('btnClearBoard')?.classList.toggle('hidden', !isTeacherUser);
       document.getElementById('btnMenuSignOut')?.classList.toggle('hidden', !isTeacherUser);
+      document.querySelectorAll('.teacher-only-color').forEach((el) => el.classList.toggle('hidden', !isTeacherUser));
+      document.getElementById('teacherAdvancedColorWrap')?.classList.toggle('hidden', !isTeacherUser);
+      if (!isTeacherUser) {
+        state.color = '#2563eb';
+        document.querySelectorAll('.color-swatch').forEach((s) => {
+          const isBlue = s.dataset.color === '#2563eb';
+          s.classList.toggle('ring-2', isBlue);
+          s.classList.toggle('ring-offset-2', isBlue);
+          s.classList.toggle('ring-blue-500', isBlue);
+          s.classList.toggle('scale-105', isBlue);
+        });
+      }
 
       if (localChannel) localChannel.close();
       localChannel = new BroadcastChannel(`infinite_class_board_${roomCode}`);
@@ -2489,32 +2512,39 @@
       btn.addEventListener('click', () => setTool(btn.dataset.tool));
     });
 
-    document.querySelectorAll('.color-swatch').forEach((swatch) => {
-      swatch.addEventListener('click', () => {
-        state.color = swatch.dataset.color;
-        if (state.selectedShapeId) {
-          const sel = state.strokes.find((s) => s.id === state.selectedShapeId);
-          if (sel) {
-            sel.color = state.color;
-            needsRender = true;
-            broadcastMessage({ type: 'stroke_update', stroke: sel });
-          }
-        } else if (state.tool === 'eraser' || state.tool === 'pan') setTool('pen');
-        const activeCard = document.activeElement?.closest?.('.board-item');
-        if (activeCard) {
-          const targetItem = state.items.find((it) => it.id === activeCard.id && it.type === 'text');
-          if (targetItem) {
-            targetItem.color = state.color;
-            const ta = activeCard.querySelector('.sticky-textarea');
-            if (ta) ta.style.color = state.color;
-            persistItemUpsert(targetItem);
-          }
+    function applyPickedColor(hexColor, activeSwatchEl = null) {
+      state.color = hexColor;
+      if (state.selectedShapeId) {
+        const sel = state.strokes.find((s) => s.id === state.selectedShapeId);
+        if (sel) {
+          sel.color = state.color;
+          needsRender = true;
+          broadcastMessage({ type: 'stroke_update', stroke: sel });
         }
-        document.querySelectorAll('.color-swatch').forEach((s) => {
-          s.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500', 'scale-105');
-        });
-        swatch.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500', 'scale-105');
+      } else if (state.tool === 'eraser' || state.tool === 'pan') setTool('pen');
+      const activeCard = document.activeElement?.closest?.('.board-item');
+      if (activeCard) {
+        const targetItem = state.items.find((it) => it.id === activeCard.id && it.type === 'text');
+        if (targetItem) {
+          targetItem.color = state.color;
+          const ta = activeCard.querySelector('.sticky-textarea');
+          if (ta) ta.style.color = state.color;
+          persistItemUpsert(targetItem);
+        }
+      }
+      document.querySelectorAll('.color-swatch').forEach((s) => {
+        s.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500', 'scale-105');
       });
+      if (activeSwatchEl) activeSwatchEl.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500', 'scale-105');
+    }
+
+    document.querySelectorAll('.color-swatch').forEach((swatch) => {
+      swatch.addEventListener('click', () => applyPickedColor(swatch.dataset.color, swatch));
+    });
+
+    document.getElementById('customColorPicker')?.addEventListener('input', (e) => {
+      if (state.user.role !== 'Teacher') return;
+      applyPickedColor(e.target.value, null);
     });
 
     document.getElementById('penSizeSlider')?.addEventListener('input', (e) => {
