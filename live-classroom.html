@@ -371,7 +371,7 @@
       cbUrl.searchParams.set('role', role);
       cbUrl.searchParams.set('name', name);
       cbUrl.searchParams.set('autoJoin', '1');
-      cbUrl.searchParams.set('v', '20270101cb7');
+      cbUrl.searchParams.set('v', '20270101cb8');
 
       return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
     }
@@ -771,8 +771,14 @@
         }
       } else if (msg.type === 'CB_SYNC_OUT' && msg.packet) {
         sendRtcData({ type: 'CB_SYNC', packet: msg.packet });
-        if (state.isTeacher && state.selectedStudentId && ['SYNC_STATE', 'NAVIGATE', 'MODE', 'REMOTE_CONTROL_TOGGLE', 'COPLAY'].includes(msg.packet.type)) {
-          hub.teacherSaveCoBrowser(state.selectedStudentId, { packet: msg.packet, updatedAt: Date.now() }).catch(() => {});
+        if (state.isTeacher && state.selectedStudentId && ['SYNC_STATE', 'NAVIGATE', 'MODE', 'REMOTE_CONTROL_TOGGLE', 'COPLAY', 'INNER_EVENT'].includes(msg.packet.type)) {
+          const saveNow = () => hub.teacherSaveCoBrowser(state.selectedStudentId, { packet: msg.packet, updatedAt: Date.now() }).catch(() => {});
+          if (msg.packet.type === 'INNER_EVENT' && msg.packet.ev?.kind !== 'click') {
+            clearTimeout(state._cbCloudScrollTimer);
+            state._cbCloudScrollTimer = setTimeout(saveNow, 120);
+          } else {
+            saveNow();
+          }
         }
       }
     });
