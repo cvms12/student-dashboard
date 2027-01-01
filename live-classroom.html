@@ -113,6 +113,10 @@
         <button type="button" data-lc-tool="whiteboard" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">🎨 <span>Whiteboard</span></button>
         <button type="button" data-lc-tool="cobrowser" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">🌐 <span>CoBrowser</span></button>
       </div>
+      <!-- Student Center Title -->
+      <div id="lcStudentWorkspacePill" style="display:none" class="items-center gap-2 px-4 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-extrabold text-white tracking-wide">
+        <span>Your Workspace</span>
+      </div>
 
       <!-- Right Leave / End Button -->
       <div class="flex items-center gap-2 shrink-0">
@@ -349,6 +353,7 @@
         url.searchParams.set('uid', uid);
         url.searchParams.set('autoJoin', '1');
         url.searchParams.set('embed', '1');
+        url.searchParams.set('v', '20270101lc12');
         return url.toString();
       };
 
@@ -359,6 +364,7 @@
       wbUrl.searchParams.set('name', name);
       wbUrl.searchParams.set('uid', uid);
       wbUrl.searchParams.set('theme', 'dark');
+      wbUrl.searchParams.set('v', '20270101lc12');
 
       const cbUrl = new URL(COBROWSER_URL);
       cbUrl.searchParams.set('room', cbRoom);
@@ -679,11 +685,12 @@
         cobrowser: { icon: '🌐', title: 'CoBrowser Live — Workspace', pop: ctx.cbUrl }
       };
       const meta = toolMeta[state.activeTool] || toolMeta['infinite-board'];
-      document.getElementById('lcWorkspaceIcon').textContent = meta.icon;
-      document.getElementById('lcWorkspaceTitle').textContent = meta.title;
+      document.getElementById('lcWorkspaceIcon').textContent = state.isTeacher ? meta.icon : '✨';
+      document.getElementById('lcWorkspaceTitle').textContent = state.isTeacher ? meta.title : 'Your Workspace';
       document.getElementById('lcWorkspaceSub').textContent = ctx.roomLabel;
       document.getElementById('lcWorkspacePopOut').href = meta.pop;
-      document.getElementById('lcMultiToggle').classList.toggle('hidden', !state.isTeacher || state.activeTool !== 'multi-boards');
+      const multiEl = document.getElementById('lcMultiToggle');
+      multiEl.style.display = (state.isTeacher && state.activeTool === 'multi-boards') ? 'inline-flex' : 'none';
 
       const body = document.getElementById('lcWorkspaceBody');
       if (state.activeTool === 'multi-boards') {
@@ -856,10 +863,11 @@
       document.getElementById('lcClassroomInterface').classList.remove('hidden');
 
       document.getElementById('lcRoomBadge').textContent = ctx.infRoom;
-      document.getElementById('lcRoomBadge').classList.toggle('hidden', !state.isTeacher);
-      document.getElementById('lcTopToolBar').classList.toggle('hidden', !state.isTeacher);
-      document.getElementById('lcLeftToolsBox').classList.toggle('hidden', !state.isTeacher);
-      document.getElementById('lcWorkspacePopOut').classList.toggle('hidden', !state.isTeacher);
+      document.getElementById('lcRoomBadge').style.display = state.isTeacher ? '' : 'none';
+      document.getElementById('lcTopToolBar').style.display = state.isTeacher ? '' : 'none';
+      document.getElementById('lcStudentWorkspacePill').style.display = state.isTeacher ? 'none' : 'inline-flex';
+      document.getElementById('lcLeftToolsBox').style.display = state.isTeacher ? '' : 'none';
+      document.getElementById('lcWorkspacePopOut').style.display = state.isTeacher ? '' : 'none';
       document.getElementById('lcHeaderSub').textContent = ctx.roomLabel;
       document.getElementById('localNamePill').textContent = `${ctx.name} (You)`;
       document.getElementById('localAvatar').textContent = ctx.name.charAt(0).toUpperCase();

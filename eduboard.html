@@ -478,6 +478,9 @@
     // ---------- 3. UI Sync Helpers ----------
     function refreshIdentityUI() {
       roomBadge.textContent = state.roomLabel || state.room;
+      if (isEmbedded && state.role === 'student') {
+        roomBadge.style.display = 'none';
+      }
       userNameLabel.textContent = state.name;
       userRoleLabel.textContent = state.role;
       userBadge.className = state.role === 'teacher'

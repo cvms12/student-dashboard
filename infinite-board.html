@@ -633,14 +633,12 @@
 
     if (paramEmbed) {
       const pod = document.getElementById('topRightPod');
-      if (pod) pod.classList.add('hidden');
+      if (pod) pod.style.display = 'none';
       if (paramRole === 'Student') {
-        const roomBtn = document.getElementById('btnCopyRoomCode');
-        const connBtn = document.getElementById('btnOpenConnect');
-        const signOutBtn = document.getElementById('btnMenuSignOut');
-        if (roomBtn) roomBtn.classList.add('hidden');
-        if (connBtn) connBtn.classList.add('hidden');
-        if (signOutBtn) signOutBtn.classList.add('hidden');
+        ['btnCopyRoomCode', 'btnOpenConnect', 'btnMenuSignOut', 'webrtcModal'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.display = 'none';
+        });
       }
     }
 
