@@ -2301,7 +2301,17 @@
     document.querySelectorAll('.color-swatch').forEach((swatch) => {
       swatch.addEventListener('click', () => {
         state.color = swatch.dataset.color;
-        setTool('pen');
+        if (state.tool === 'eraser' || state.tool === 'pan') setTool('pen');
+        const activeCard = document.activeElement?.closest?.('.board-item');
+        if (activeCard) {
+          const targetItem = state.items.find((it) => it.id === activeCard.id && it.type === 'text');
+          if (targetItem) {
+            targetItem.color = state.color;
+            const ta = activeCard.querySelector('.sticky-textarea');
+            if (ta) ta.style.color = state.color;
+            persistItemUpsert(targetItem);
+          }
+        }
         document.querySelectorAll('.color-swatch').forEach((s) => {
           s.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500', 'scale-105');
         });
