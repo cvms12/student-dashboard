@@ -2617,6 +2617,132 @@
       const prev = document.getElementById('mathPreviewBox');
       if (prev) prev.textContent = e.target.value || 'f(x) = ∫ x² dx';
     });
+    function normalizeMathToJS(expr) {
+      const supMap = { '⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-','ⁿ':'n','ˣ':'x' };
+      const subMap = { '₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5' };
+      let s = String(expr || '').trim();
+      s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿˣ]+/g, (m) => `^(${[...m].map((c) => supMap[c] || c).join('')})`);
+      s = s.replace(/[₀₁₂₃₄₅]/g, (c) => subMap[c] || c);
+      s = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/⁄/g, '/');
+      s = s.replace(/\|([^|]+)\|/g, 'abs($1)');
+      s = s.replace(/√\s*([0-9.]+|π|e|x)/gi, 'sqrt($1)');
+      s = s.replace(/√\s*\(/g, 'sqrt(');
+      s = s.replace(/∛\s*([0-9.]+|π|e|x)/gi, 'cbrt($1)');
+      s = s.replace(/∛\s*\(/g, 'cbrt(');
+      s = s.replace(/∜\s*([0-9.]+|π|e|x)/gi, 'pow($1,0.25)');
+      s = s.replace(/([0-9.]+|\([^)]+\))\s*°/g, '($1*Math.PI/180)');
+      s = s.replace(/([0-9.]+)!/g, 'fact($1)');
+      s = s.replace(/([0-9.]+)%/g, '($1/100)');
+      s = s.replace(/π/g, 'PI');
+      s = s.replace(/(\d)(PI|e|x|\(|sqrt|cbrt|sin|cos|tan|csc|sec|cot|arcsin|arccos|arctan|log|ln|abs)/gi, '$1*$2');
+      s = s.replace(/(\)|PI|x)(\d|\(|PI|x|sqrt|cbrt|sin|cos|tan|log|ln)/gi, '$1*$2');
+      s = s.replace(/\^/g, '**');
+      return s;
+    }
+
+    function buildMathEvalFn(jsExpr, withX = false) {
+      const fact = (n) => { n = Math.floor(n); if (n < 0 || n > 170) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+      const csc = (v) => 1 / Math.sin(v);
+      const sec = (v) => 1 / Math.cos(v);
+      const cot = (v) => 1 / Math.tan(v);
+      const arcsin = Math.asin, arccos = Math.acos, arctan = Math.atan;
+      const sin = Math.sin, cos = Math.cos, tan = Math.tan;
+      const sqrt = Math.sqrt, cbrt = Math.cbrt, abs = Math.abs, pow = Math.pow;
+      const log = Math.log10, ln = Math.log, exp = Math.exp;
+      const PI = Math.PI, e = Math.E;
+      return withX
+        ? new Function('x','fact','csc','sec','cot','arcsin','arccos','arctan','sin','cos','tan','sqrt','cbrt','abs','pow','log','ln','exp','PI','e', `"use strict"; return (${jsExpr});`)
+            .bind(null, undefined, fact, csc, sec, cot, arcsin, arccos, arctan, sin, cos, tan, sqrt, cbrt, abs, pow, log, ln, exp, PI, e)
+        : Function('fact','csc','sec','cot','arcsin','arccos','arctan','sin','cos','tan','sqrt','cbrt','abs','pow','log','ln','exp','PI','e', `"use strict"; return (${jsExpr});`)
+            (fact, csc, sec, cot, arcsin, arccos, arctan, sin, cos, tan, sqrt, cbrt, abs, pow, log, ln, exp, PI, e);
+    }
+
+    function evalNumericMath(expr) {
+      const jsExpr = normalizeMathToJS(expr);
+      const val = buildMathEvalFn(jsExpr, false);
+      if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val * 1000000) / 1000000;
+      throw new Error('NaN');
+    }
+
+    function simpsonIntegrate(bodyExpr, a, b) {
+      const jsExpr = normalizeMathToJS(bodyExpr);
+      const fact = (n) => { n = Math.floor(n); if (n < 0 || n > 170) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+      const f = new Function('x','fact','csc','sec','cot','arcsin','arccos','arctan','sin','cos','tan','sqrt','cbrt','abs','pow','log','ln','exp','PI','e', `"use strict"; return (${jsExpr});`);
+      const callF = (xv) => f(xv, fact, (v)=>1/Math.sin(v), (v)=>1/Math.cos(v), (v)=>1/Math.tan(v), Math.asin, Math.acos, Math.atan, Math.sin, Math.cos, Math.tan, Math.sqrt, Math.cbrt, Math.abs, Math.pow, Math.log10, Math.log, Math.exp, Math.PI, Math.E);
+      const n = 200, h = (b - a) / n;
+      let sum = callF(a) + callF(b);
+      for (let i = 1; i < n; i++) sum += (i % 2 === 0 ? 2 : 4) * callF(a + i * h);
+      return Math.round(((h / 3) * sum) * 1000000) / 1000000;
+    }
+
+    function symbolicCalculus(raw) {
+      const supToNum = (s) => s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => '0123456789'['⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)]);
+      const numToSup = (n) => String(n).replace(/[0-9-]/g, (c) => ({'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻'}[c]||c));
+      const clean = supToNum(raw).replace(/−/g, '-').replace(/\s+/g, '');
+
+      // Definite integral: ∫(a,b) f(x) dx  or ∫0^2 x^2 dx
+      const defM = raw.match(/∫\s*\(\s*([^,]+)\s*,\s*([^)]+)\s*\)\s*(.+?)\s*d[a-z]\b/i)
+        || supToNum(raw).match(/∫\s*([0-9.\-πe]+)\s*\^\s*([0-9.\-πe]+)\s*(.+?)\s*d[a-z]\b/i);
+      if (defM) {
+        const a = evalNumericMath(defM[1]);
+        const b = evalNumericMath(defM[2]);
+        return String(simpsonIntegrate(defM[3], a, b));
+      }
+
+      // Indefinite integral: ∫ f(x) dx
+      const indM = clean.match(/^∫\(?(.+?)\)?d([a-z])$/i);
+      if (indM) {
+        const body = indM[1], v = indM[2];
+        if (body === `sin(${v})`) return `-cos(${v}) + C`;
+        if (body === `cos(${v})`) return `sin(${v}) + C`;
+        if (body === `e^${v}`) return `e^${v} + C`;
+        if (body === `1/${v}`) return `ln|${v}| + C`;
+        const terms = body.replace(/-/g, '+-').split('+').filter(Boolean);
+        const out = terms.map((t) => {
+          const pm = t.match(/^(-?\d*\.?\d*)?\*?([a-z])(?:\^(-?\d+))?$/i);
+          if (pm && pm[2] === v) {
+            const coef = pm[1] === '' || pm[1] === undefined ? 1 : (pm[1] === '-' ? -1 : Number(pm[1]));
+            const p = pm[3] !== undefined ? Number(pm[3]) : 1;
+            if (p === -1) return `${coef === 1 ? '' : coef}ln|${v}|`;
+            const np = p + 1;
+            const nc = coef / np;
+            const cStr = Number.isInteger(nc) ? (nc === 1 ? '' : nc === -1 ? '-' : String(nc)) : `${coef}/${np}`;
+            return `${cStr}${v}${np === 1 ? '' : numToSup(np)}`;
+          }
+          if (/^-?\d+(\.\d+)?$/.test(t)) return `${t === '1' ? '' : t === '-1' ? '-' : t}${v}`;
+          throw new Error('unsupported');
+        });
+        return out.join(' + ').replace(/\+\s*-/g, '- ') + ' + C';
+      }
+
+      // Symbolic derivative: d/dx f(x)
+      const derM = clean.match(/^d\/d([a-z])\(?(.+?)\)?$/i);
+      if (derM) {
+        const v = derM[1], body = derM[2];
+        if (body === `sin(${v})`) return `cos(${v})`;
+        if (body === `cos(${v})`) return `-sin(${v})`;
+        if (body === `tan(${v})`) return `sec²(${v})`;
+        if (body === `ln(${v})`) return `1/${v}`;
+        if (body === `e^${v}`) return `e^${v}`;
+        const terms = body.replace(/-/g, '+-').split('+').filter(Boolean);
+        const out = [];
+        terms.forEach((t) => {
+          if (/^-?\d+(\.\d+)?$/.test(t)) return; // derivative of constant is 0
+          const pm = t.match(/^(-?\d*\.?\d*)?\*?([a-z])(?:\^(-?\d+))?$/i);
+          if (pm && pm[2] === v) {
+            const coef = pm[1] === '' || pm[1] === undefined ? 1 : (pm[1] === '-' ? -1 : Number(pm[1]));
+            const p = pm[3] !== undefined ? Number(pm[3]) : 1;
+            const nc = coef * p;
+            const np = p - 1;
+            if (np === 0) out.push(String(nc));
+            else out.push(`${nc === 1 ? '' : nc === -1 ? '-' : nc}${v}${np === 1 ? '' : numToSup(np)}`);
+          } else throw new Error('unsupported');
+        });
+        return out.length ? out.join(' + ').replace(/\+\s*-/g, '- ') : '0';
+      }
+      return null;
+    }
+
     document.getElementById('btnEvalMathExpr')?.addEventListener('click', () => {
       const inp = document.getElementById('mathExprInput');
       const prev = document.getElementById('mathPreviewBox');
@@ -2624,24 +2750,17 @@
       const raw = inp.value.split('=')[0].trim();
       if (!raw) return;
       try {
-        const jsExpr = raw
-          .replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-')
-          .replace(/π/g, 'Math.PI').replace(/\^/g, '**')
-          .replace(/²/g, '**2').replace(/³/g, '**3')
-          .replace(/√\(/g, 'Math.sqrt(')
-          .replace(/\b(sin|cos|tan|log|abs|sqrt|pow|round|floor|ceil)\(/g, 'Math.$1(')
-          .replace(/\bln\(/g, 'Math.log(');
-        if (!/^[0-9+\-*/().,\sMathsqrtabsincotlgpweEPI]+$/.test(jsExpr)) throw new Error('Invalid');
-        const val = Function(`"use strict"; return (${jsExpr});`)();
-        if (typeof val === 'number' && Number.isFinite(val)) {
-          const rounded = Math.round(val * 1000000) / 1000000;
-          inp.value = `${raw} = ${rounded}`;
+        const calcRes = symbolicCalculus(raw);
+        if (calcRes !== null) {
+          inp.value = `${raw} = ${calcRes}`;
           if (prev) prev.textContent = inp.value;
-        } else {
-          showToast('Expression cannot be evaluated numerically');
+          return;
         }
+        const val = evalNumericMath(raw);
+        inp.value = `${raw} = ${val}`;
+        if (prev) prev.textContent = inp.value;
       } catch {
-        showToast('Enter a numeric expression to evaluate (e.g. 25*4 + sqrt(144))');
+        showToast('Try e.g. √49, sin(30°), log(100), ∫ x² dx, ∫(0,2) x² dx, or d/dx (x³+2x)');
       }
     });
     function openMathModal(itemId = null) {
