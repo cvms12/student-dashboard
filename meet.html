@@ -1112,6 +1112,9 @@
         call.answer(outgoingStream || new MediaStream());
         attachMediaCall(call);
       });
+      peer.on('disconnected', () => {
+        if (peer && !peer.destroyed) { try { peer.reconnect(); } catch {} }
+      });
       peer.on('error', (err) => {
         if (err.type === 'unavailable-id') {
           try { peer.destroy(); } catch {}
@@ -1153,6 +1156,11 @@
         if (state.role !== 'teacher') {
           // Send KNOCK first so teacher's Waiting Room setting decides whether student enters right away!
           sendData({ type: 'KNOCK', name: state.name, uid: state.uid });
+          if (params.get('direct') === '1') {
+            setCallConn('live', 'Partner connected');
+            sendData({ type: 'HELLO', name: state.name, role: state.role, muted: !state.micOn, handRaised: state.handRaised, screen: state.screenOn });
+            startStudentMediaCall();
+          }
         } else {
           setCallConn('live', 'Partner connected');
           sendData({ type: 'ROOM_CONFIG', waitingRoomEnabled: state.waitingRoomEnabled });
@@ -1504,7 +1512,7 @@
       $('localNameTag').textContent = `${state.name} (You)`;
       $('localAvatar').textContent = state.name.charAt(0).toUpperCase();
       if (state.role === 'teacher') {
-        state.waitingRoomEnabled = $('lobbyWaitingRoomToggle').checked;
+        state.waitingRoomEnabled = params.get('direct') === '1' ? false : $('lobbyWaitingRoomToggle').checked;
         $('waitToggleLabel').textContent = state.waitingRoomEnabled ? 'Wait Room: On' : 'Wait Room: Off';
         state.admitted = true;
         enterCallStage();

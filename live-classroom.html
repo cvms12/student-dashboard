@@ -203,7 +203,7 @@
     }
 
     const getWhiteboardRoom = (sid) => `mp-${String(sid || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
-    const getMeetRoom = (sid) => `mpmeet-${String(sid || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30)}`;
+    const getMeetRoom = (sid) => `mpmeet-${String(sid || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 27)}-lc`;
     const getCoBrowserRoom = (sid) => `MPCB-${String(sid || 'guest').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
 
     function getContext() {
@@ -256,7 +256,7 @@
       meetUrl.searchParams.set('uid', uid);
       meetUrl.searchParams.set('direct', '1');
       meetUrl.searchParams.set('autoJoin', '1');
-      meetUrl.searchParams.set('v', '20261231lc2');
+      meetUrl.searchParams.set('v', '20261231lc3');
 
       return { targetSid, infRoom, wbRoom, cbRoom, meetRoom, roomLabel, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString(), meetUrl: meetUrl.toString() };
     }
