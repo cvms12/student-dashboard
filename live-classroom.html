@@ -337,17 +337,25 @@
       return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
     }
 
+    let _rtcErrorTimer = null;
     function setRtcStatus(kind) {
       const dot = document.getElementById('rtcStatusDot');
       const label = document.getElementById('rtcStatusText');
       if (kind === 'live') {
+        clearTimeout(_rtcErrorTimer);
+        _rtcErrorTimer = null;
         dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
         label.textContent = 'Connected';
         label.className = 'text-[11px] font-bold text-emerald-300 truncate';
       } else {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0';
-        label.textContent = 'Connection Issue';
-        label.className = 'text-[11px] font-bold text-rose-300 truncate';
+        if (_rtcErrorTimer) return;
+        _rtcErrorTimer = setTimeout(() => {
+          _rtcErrorTimer = null;
+          if (state.dc?.readyState === 'open' || state.pc?.iceConnectionState === 'connected' || state.pc?.iceConnectionState === 'completed') return;
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0';
+          label.textContent = 'Connection Issue';
+          label.className = 'text-[11px] font-bold text-rose-300 truncate';
+        }, 2000);
       }
     }
 
