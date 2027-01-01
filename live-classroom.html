@@ -144,7 +144,7 @@
         <div class="grid grid-cols-2 lg:grid-cols-1 gap-2">
           <!-- Partner Tile (Teacher or Student) -->
           <div class="relative aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-inner">
-            <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+            <video id="remoteVideo" autoplay playsinline style="transform:none" class="w-full h-full object-cover hidden"></video>
             <div id="remotePlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/70 p-2 text-center">
               <div id="remoteAvatar" class="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center text-base font-extrabold text-white shadow-lg">?</div>
               <div id="remoteWaitLabel" class="text-[11px] font-bold text-slate-200 mt-1.5 truncate max-w-full">Waiting for partner…</div>
@@ -157,7 +157,7 @@
 
           <!-- Local Tile (You) -->
           <div class="relative aspect-video rounded-xl overflow-hidden bg-slate-950 border border-slate-800 shadow-inner">
-            <video id="localVideo" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+            <video id="localVideo" autoplay muted playsinline style="transform:none" class="w-full h-full object-cover hidden"></video>
             <div id="localPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800 p-2 text-center">
               <div id="localAvatar" class="w-11 h-11 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-base font-extrabold text-white shadow-lg">Y</div>
               <div id="localCamLabel" class="text-[10px] font-semibold text-slate-400 mt-1">Camera Off</div>
@@ -1050,6 +1050,22 @@
       document.getElementById('localNamePill').textContent = `${ctx.name} (You)`;
       document.getElementById('localAvatar').textContent = ctx.name.charAt(0).toUpperCase();
       document.getElementById('btnLeaveOrEndSession').textContent = state.isTeacher ? 'End Session (Teacher)' : 'Leave Session';
+
+      // Default MathiPie (powered by Opened Labs) backdrop on Teacher's video tile (un-mirrored, right order for both Teacher & Student)
+      const teacherTilePlaceholder = document.getElementById(state.isTeacher ? 'localPlaceholder' : 'remotePlaceholder');
+      if (teacherTilePlaceholder) {
+        teacherTilePlaceholder.style.backgroundImage = "url('./assets/mathipie-backdrop.png?v=20270101')";
+        teacherTilePlaceholder.style.backgroundSize = 'cover';
+        teacherTilePlaceholder.style.backgroundPosition = 'center';
+        teacherTilePlaceholder.style.transform = 'none';
+        if (state.isTeacher) {
+          document.getElementById('localAvatar')?.classList.add('hidden');
+          document.getElementById('localCamLabel')?.classList.add('hidden');
+        } else {
+          document.getElementById('remoteAvatar')?.classList.add('hidden');
+          document.getElementById('remoteWaitLabel')?.classList.add('hidden');
+        }
+      }
 
       const tickTimer = () => {
         document.getElementById('lcSessionTimer').textContent = formatElapsed(Date.now() - state.sessionStartedAt);
