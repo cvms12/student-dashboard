@@ -1009,7 +1009,14 @@
       if (state.isTeacher || state.sessionOn) return;
       try {
         const res = await hub.getMeetState();
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!hub.isAuthenticated()) {
+            clearInterval(state.lobbyPollTimer);
+            document.getElementById('lobbyStudentBox').classList.add('hidden');
+            document.getElementById('lobbyAuthError').classList.remove('hidden');
+          }
+          return;
+        }
         const ses = res.value || null;
         const teacherLive = Boolean(ses && ses.status === 'live');
         if (state.waitingToEnter && teacherLive) {
@@ -1158,8 +1165,15 @@
 
     document.getElementById('btnStudentJoin').addEventListener('click', async () => {
       state.waitingToEnter = true;
+      updateStudentLobbyUI(false);
       try {
         const res = await hub.getMeetState();
+        if (!res.ok && !hub.isAuthenticated()) {
+          state.waitingToEnter = false;
+          document.getElementById('lobbyStudentBox').classList.add('hidden');
+          document.getElementById('lobbyAuthError').classList.remove('hidden');
+          return;
+        }
         if (res.ok && res.value?.status === 'live') {
           if (res.value.activeTool) state.activeTool = res.value.activeTool;
           if (res.value.multiCount) state.multiCount = res.value.multiCount;
@@ -1167,7 +1181,6 @@
           return;
         }
       } catch {}
-      updateStudentLobbyUI(false);
     });
 
     document.getElementById('btnStudentCancelWait').addEventListener('click', () => {
