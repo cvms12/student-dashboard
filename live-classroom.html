@@ -353,7 +353,7 @@
         url.searchParams.set('uid', uid);
         url.searchParams.set('autoJoin', '1');
         url.searchParams.set('embed', '1');
-        url.searchParams.set('v', '20270101lc14');
+        url.searchParams.set('v', '20270101lc15');
         return url.toString();
       };
 
@@ -871,9 +871,19 @@
           if (msg.packet.type === 'clear_board') {
             state.ibTeacherQueue = state.ibTeacherQueue.filter((p) => p.room !== msg.room);
           }
+          if (msg.packet.type === 'camera_sync') {
+            state.ibTeacherQueue = state.ibTeacherQueue.filter((p) => p.packet?.type !== 'camera_sync');
+          }
           state.ibTeacherQueue.push({ ts: pktTs, room: msg.room, packet: msg.packet });
           if (state.ibTeacherQueue.length > 60) state.ibTeacherQueue = state.ibTeacherQueue.slice(-60);
-          hub.teacherSaveInfBoard(state.selectedStudentId, { packets: state.ibTeacherQueue, updatedAt: pktTs }).catch(() => {});
+          const saveIbT = () => hub.teacherSaveInfBoard(state.selectedStudentId, { packets: state.ibTeacherQueue, updatedAt: pktTs }).catch(() => {});
+          if (msg.packet.type === 'camera_sync') {
+            clearTimeout(state._ibCloudCamTimer);
+            state._ibCloudCamTimer = setTimeout(saveIbT, 90);
+          } else {
+            clearTimeout(state._ibCloudCamTimer);
+            saveIbT();
+          }
         } else if (!state.isTeacher && (!state.dc || state.dc.readyState !== 'open')) {
           state.ibStudentQueue = state.ibStudentQueue || [];
           const lastTs = state.ibStudentQueue.length ? state.ibStudentQueue[state.ibStudentQueue.length - 1].ts : 0;

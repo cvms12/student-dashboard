@@ -292,6 +292,10 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
         </button>
+        <div id="teacherPermsGroup" class="hidden items-center gap-1">
+          <button id="btnPermWrite" title="Toggle Student Writing Permission" class="px-2 py-1 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors">✏️ Write: ON</button>
+          <button id="btnPermScroll" title="Toggle Student Scrolling Permission" class="px-2 py-1 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors">↕️ Scroll: ON</button>
+        </div>
       </div>
     </header>
 
@@ -358,6 +362,16 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
           </svg>
         </button>
+        <button data-tool="highlighter" title="Highlighter Tool (H)" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2-7 4 4-7 2-3 3 4 4 3-3zM4 20h16" />
+          </svg>
+        </button>
+        <button data-tool="shape" title="Shape Tools (Line, Rect, Circle, Arrow, Triangle)" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+          </svg>
+        </button>
         <button id="btnAddSticky" title="Add Sticky Note (S)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -401,6 +415,15 @@
         <button data-size="6" title="Medium Marker" class="size-swatch w-5 h-5 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-700">
           <span class="w-2.5 h-2.5 rounded-full bg-current"></span>
         </button>
+      </div>
+
+      <!-- Shape Selector Sub-Palette (shown when Shape tool active) -->
+      <div id="shapePalette" class="hidden glass-panel rounded-2xl p-1.5 flex flex-col items-center gap-1">
+        <button data-shape="line" title="Line" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">╱</button>
+        <button data-shape="arrow" title="Arrow" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">↗</button>
+        <button data-shape="rect" title="Rectangle" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold bg-blue-50 text-blue-600">▭</button>
+        <button data-shape="circle" title="Circle / Ellipse" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">◯</button>
+        <button data-shape="triangle" title="Triangle" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">△</button>
       </div>
     </aside>
 
@@ -488,9 +511,10 @@
           </button>
         </div>
 
-        <div id="lessonTitleGroup" class="pt-1 pb-2 border-b border-slate-100">
-          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Lesson Title (for PDF Header)</label>
-          <input id="inputLessonTitle" type="text" value="Infinite Class Board — Lesson Notes" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500" />
+        <div id="lessonTitleGroup" class="pt-1 pb-2 border-b border-slate-100 space-y-1.5">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase">Session Title (Auto-Formatted)</label>
+          <input id="inputSessionTopic" type="text" placeholder="e.g. Integration" value="Integration" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500" />
+          <input id="inputLessonTitle" type="text" readonly class="w-full px-2.5 py-1 text-[11px] font-mono bg-slate-50 text-slate-600 rounded-lg border border-slate-200" />
         </div>
 
         <button id="btnDownloadPDF" class="w-full text-left px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50/80 hover:bg-blue-100 transition-colors flex items-center gap-2.5">
@@ -578,9 +602,11 @@
     const state = {
       camera: { x: 0, y: 0, targetY: 0, targetX: 0 },
       tool: 'pen',
+      shape: 'rect',
       color: '#1e293b',
       size: 3,
       isSpacePanning: false,
+      perms: { studentWrite: true, studentScroll: true },
 
       user: {
         id: paramUid || ('user_' + Math.random().toString(36).slice(2, 8)),
@@ -821,6 +847,12 @@
       const isTeacherUser = state.user.role === 'Teacher';
       const lockBtn = document.getElementById('btnToggleBoardLock');
       lockBtn.classList.toggle('hidden', !isTeacherUser);
+      const permsGrp = document.getElementById('teacherPermsGroup');
+      if (permsGrp) {
+        permsGrp.classList.toggle('hidden', !isTeacherUser);
+        permsGrp.classList.toggle('flex', isTeacherUser);
+      }
+      syncFormattedLessonTitle();
       document.getElementById('btnToolbarClear')?.classList.toggle('hidden', !isTeacherUser);
       document.getElementById('lessonTitleGroup')?.classList.toggle('hidden', !isTeacherUser);
       document.getElementById('btnLoadDemoLesson')?.classList.toggle('hidden', !isTeacherUser);
@@ -1014,9 +1046,69 @@
       }
     }
 
+    function formatDateDDMMYY(d = new Date()) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yy = String(d.getFullYear()).slice(-2);
+      return `${dd}-${mm}-${yy}`;
+    }
+
+    function syncFormattedLessonTitle() {
+      const topicEl = document.getElementById('inputSessionTopic');
+      const titleEl = document.getElementById('inputLessonTitle');
+      const rawTopic = (topicEl?.value || 'Integration').trim().replace(/\s+/g, '_') || 'Session';
+      const formatted = `${formatDateDDMMYY()}_${rawTopic}_MathiPie`;
+      if (titleEl) titleEl.value = formatted;
+      return formatted;
+    }
+
+    document.getElementById('inputSessionTopic')?.addEventListener('input', syncFormattedLessonTitle);
+
+    function updatePermsUI() {
+      const wBtn = document.getElementById('btnPermWrite');
+      const sBtn = document.getElementById('btnPermScroll');
+      if (wBtn) {
+        wBtn.textContent = state.perms.studentWrite ? '✏️ Write: ON' : '✏️ Write: OFF';
+        wBtn.className = state.perms.studentWrite
+          ? 'px-2 py-1 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors'
+          : 'px-2 py-1 rounded-xl text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 transition-colors';
+      }
+      if (sBtn) {
+        sBtn.textContent = state.perms.studentScroll ? '↕️ Scroll: ON' : '↕️ Scroll: OFF';
+        sBtn.className = state.perms.studentScroll
+          ? 'px-2 py-1 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-colors'
+          : 'px-2 py-1 rounded-xl text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 transition-colors';
+      }
+    }
+
+    document.getElementById('btnPermWrite')?.addEventListener('click', () => {
+      if (state.user.role !== 'Teacher') return;
+      state.perms.studentWrite = !state.perms.studentWrite;
+      state.room.locked = !state.perms.studentWrite;
+      updateBoardLockUI();
+      updatePermsUI();
+      broadcastMessage({ type: 'perms_update', perms: state.perms });
+      showToast(state.perms.studentWrite ? 'Student writing enabled' : 'Student writing disabled');
+    });
+
+    document.getElementById('btnPermScroll')?.addEventListener('click', () => {
+      if (state.user.role !== 'Teacher') return;
+      state.perms.studentScroll = !state.perms.studentScroll;
+      updatePermsUI();
+      broadcastMessage({ type: 'perms_update', perms: state.perms });
+      showToast(state.perms.studentScroll ? 'Student scrolling enabled' : 'Student scrolling disabled');
+    });
+
     function canCurrentUserEdit() {
-      if (state.room.locked && state.user.role === 'Student') {
-        showToast('Teacher has temporarily locked editing on this board');
+      if (state.user.role === 'Student' && (state.room.locked || !state.perms.studentWrite)) {
+        showToast('Teacher has disabled student writing on this board');
+        return false;
+      }
+      return true;
+    }
+
+    function canCurrentUserScroll() {
+      if (state.user.role === 'Student' && !state.perms.studentScroll) {
         return false;
       }
       return true;
@@ -1181,9 +1273,14 @@
       const dy = state.camera.targetY - state.camera.y;
       const dx = state.camera.targetX - state.camera.x;
 
-      if (Math.abs(dy) > 0.1 || Math.abs(dx) > 0.1) {
-        state.camera.y += dy * 0.22;
-        state.camera.x += dx * 0.22;
+      if (Math.abs(dy) > 0.25 || Math.abs(dx) > 0.25) {
+        state.camera.y += dy * 0.32;
+        state.camera.x += dx * 0.32;
+        updateWorldTransform();
+        needsRender = true;
+      } else if (dy !== 0 || dx !== 0) {
+        state.camera.y = state.camera.targetY;
+        state.camera.x = state.camera.targetX;
         updateWorldTransform();
         needsRender = true;
       }
@@ -1283,15 +1380,55 @@
       if (!pts || pts.length === 0) return;
 
       context.save();
-      context.lineCap = 'round';
+      context.lineCap = stroke.isHighlighter ? 'butt' : 'round';
       context.lineJoin = 'round';
       context.strokeStyle = stroke.color;
+      context.fillStyle = stroke.color;
       context.lineWidth = stroke.size;
+      if (stroke.isHighlighter) context.globalAlpha = 0.35;
+
+      if (stroke.shape && pts.length >= 2) {
+        const a = pts[0];
+        const b = pts[pts.length - 1];
+        context.beginPath();
+        if (stroke.shape === 'line') {
+          context.moveTo(a.x, a.y);
+          context.lineTo(b.x, b.y);
+          context.stroke();
+        } else if (stroke.shape === 'rect') {
+          context.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+        } else if (stroke.shape === 'circle') {
+          const rx = Math.abs(b.x - a.x) / 2;
+          const ry = Math.abs(b.y - a.y) / 2;
+          const cx = (a.x + b.x) / 2;
+          const cy = (a.y + b.y) / 2;
+          context.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+          context.stroke();
+        } else if (stroke.shape === 'triangle') {
+          const midX = (a.x + b.x) / 2;
+          context.moveTo(midX, a.y);
+          context.lineTo(b.x, b.y);
+          context.lineTo(a.x, b.y);
+          context.closePath();
+          context.stroke();
+        } else if (stroke.shape === 'arrow') {
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          const head = Math.max(10, stroke.size * 3);
+          context.moveTo(a.x, a.y);
+          context.lineTo(b.x, b.y);
+          context.moveTo(b.x, b.y);
+          context.lineTo(b.x - head * Math.cos(ang - Math.PI / 6), b.y - head * Math.sin(ang - Math.PI / 6));
+          context.moveTo(b.x, b.y);
+          context.lineTo(b.x - head * Math.cos(ang + Math.PI / 6), b.y - head * Math.sin(ang + Math.PI / 6));
+          context.stroke();
+        }
+        context.restore();
+        return;
+      }
 
       context.beginPath();
       if (pts.length === 1) {
         context.arc(pts[0].x, pts[0].y, stroke.size / 2, 0, Math.PI * 2);
-        context.fillStyle = stroke.color;
         context.fill();
       } else {
         context.moveTo(pts[0].x, pts[0].y);
@@ -1307,22 +1444,47 @@
       context.restore();
     }
 
+    let lastCamSyncAt = 0;
+    function broadcastCamera(force = false) {
+      if (!state.room.active || !canCurrentUserScroll()) return;
+      const now = performance.now();
+      if (!force && now - lastCamSyncAt < 45) return;
+      lastCamSyncAt = now;
+      broadcastMessage({ type: 'camera_sync', x: state.camera.targetX, y: state.camera.targetY, senderId: state.user.id });
+    }
+
+    document.querySelectorAll('.shape-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.shape = btn.dataset.shape || 'rect';
+        document.querySelectorAll('.shape-btn').forEach((b) => {
+          const active = b.dataset.shape === state.shape;
+          b.className = `shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold ${active ? 'bg-blue-50 text-blue-600' : 'hover:bg-slate-100 text-slate-700'}`;
+        });
+      });
+    });
+
     viewport.addEventListener('wheel', (e) => {
       if (e.target.tagName === 'TEXTAREA' && e.target.scrollHeight > e.target.clientHeight) return;
       e.preventDefault();
+      if (!canCurrentUserScroll()) { showToast('Teacher has locked scrolling for students'); return; }
       const deltaY = e.deltaY;
       const deltaX = e.shiftKey ? e.deltaY : e.deltaX;
       state.camera.targetY = Math.max(0, state.camera.targetY + deltaY);
       state.camera.targetX += deltaX * 0.6;
+      broadcastCamera();
     }, { passive: false });
 
     document.getElementById('btnScrollTop').addEventListener('click', () => {
+      if (!canCurrentUserScroll()) { showToast('Teacher has locked scrolling for students'); return; }
       state.camera.targetY = 0;
       state.camera.targetX = 0;
+      broadcastCamera(true);
     });
 
     document.getElementById('btnScrollDown').addEventListener('click', () => {
+      if (!canCurrentUserScroll()) { showToast('Teacher has locked scrolling for students'); return; }
       state.camera.targetY += Math.max(500, window.innerHeight * 0.75);
+      broadcastCamera(true);
     });
 
     window.addEventListener('keydown', (e) => {
@@ -1358,6 +1520,7 @@
       const worldPt = screenToWorld(e.clientX, e.clientY);
 
       if (e.button === 1 || state.tool === 'pan' || state.isSpacePanning) {
+        if (!canCurrentUserScroll()) { showToast('Teacher has locked scrolling for students'); return; }
         state.isPanning = true;
         state.panStart = { x: e.clientX, y: e.clientY, camX: state.camera.targetX, camY: state.camera.targetY };
         viewport.setPointerCapture(e.pointerId);
@@ -1366,13 +1529,17 @@
 
       if (!canCurrentUserEdit()) return;
 
-      if (state.tool === 'pen') {
+      if (state.tool === 'pen' || state.tool === 'highlighter' || state.tool === 'shape') {
         state.isDrawing = true;
+        const isHl = state.tool === 'highlighter';
+        const isSh = state.tool === 'shape';
         state.currentStroke = {
           id: 'stroke_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           color: state.color,
-          size: state.size,
-          points: [worldPt],
+          size: isHl ? Math.max(18, state.size * 4) : state.size,
+          isHighlighter: isHl,
+          shape: isSh ? state.shape : null,
+          points: isSh ? [worldPt, worldPt] : [worldPt],
           minY: worldPt.y,
           maxY: worldPt.y,
           authorId: state.user.id,
@@ -1417,29 +1584,39 @@
         const dy = e.clientY - state.panStart.y;
         state.camera.targetX = state.panStart.camX - dx;
         state.camera.targetY = Math.max(0, state.panStart.camY - dy);
+        broadcastCamera();
         return;
       }
 
       if (!state.isDrawing) return;
 
-      if (state.tool === 'pen' && state.currentStroke) {
+      if ((state.tool === 'pen' || state.tool === 'highlighter') && state.currentStroke) {
         const pts = state.currentStroke.points;
         const prev = pts[pts.length - 1];
         const dist = Math.hypot(worldPt.x - prev.x, worldPt.y - prev.y);
-        if (dist >= 1.5) {
+        if (dist >= 2.2) {
           pts.push(worldPt);
           if (worldPt.y < state.currentStroke.minY) state.currentStroke.minY = worldPt.y;
           if (worldPt.y > state.currentStroke.maxY) state.currentStroke.maxY = worldPt.y;
           needsRender = true;
         }
+      } else if (state.tool === 'shape' && state.currentStroke) {
+        state.currentStroke.points[1] = worldPt;
+        const a = state.currentStroke.points[0];
+        state.currentStroke.minY = Math.min(a.y, worldPt.y);
+        state.currentStroke.maxY = Math.max(a.y, worldPt.y);
+        needsRender = true;
       } else if (state.tool === 'eraser') {
         eraseAtPoint(worldPt);
       }
     });
 
     viewport.addEventListener('pointerup', () => {
-      if (state.isPanning) state.isPanning = false;
-      if (state.isDrawing && state.tool === 'pen' && state.currentStroke) {
+      if (state.isPanning) {
+        state.isPanning = false;
+        broadcastCamera(true);
+      }
+      if (state.isDrawing && (state.tool === 'pen' || state.tool === 'highlighter' || state.tool === 'shape') && state.currentStroke) {
         state.strokes.push(state.currentStroke);
         persistStrokeAdd(state.currentStroke);
         state.currentStroke = null;
@@ -1603,16 +1780,32 @@
         el.style.backgroundColor = item.bg || '#fef08a';
         const existingTa = el.querySelector('.sticky-textarea');
         if (existingTa && document.activeElement === existingTa) return;
+        const fSize = Number(item.fontSize || 14);
         el.innerHTML = `
-          <div class="drag-handle w-full h-4 cursor-grab active:cursor-grabbing flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity -mt-1 mb-1">
-            <span class="w-6 h-1 rounded-full bg-black/15 mx-auto"></span>
+          <div class="drag-handle w-full h-5 cursor-grab active:cursor-grabbing flex items-center justify-between opacity-70 group-hover:opacity-100 transition-opacity -mt-1 mb-1">
+            <div class="flex items-center gap-0.5">
+              ${[14, 18, 24, 32].map((sz, idx) => `<button type="button" data-fsize="${sz}" class="btn-note-fsize px-1 rounded text-[10px] font-bold ${fSize === sz ? 'bg-slate-800 text-white' : 'text-slate-700 hover:bg-black/10'}">${['S','M','L','XL'][idx]}</button>`).join('')}
+            </div>
             <button class="btn-delete-item text-slate-600 hover:text-rose-600 text-xs font-bold px-1" title="Remove Note">×</button>
           </div>
-          <textarea class="sticky-textarea w-full flex-1 bg-transparent resize-none border-none focus:outline-none text-slate-800 text-sm sm:text-base leading-snug font-medium" spellcheck="false">${escapeHtml(item.content)}</textarea>
-          <div class="resize-handle absolute bottom-1 right-1 w-3.5 h-3.5 cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-end">
-            <span class="w-2 h-2 border-r-2 border-b-2 border-slate-500/60 rounded-xs"></span>
+          <textarea class="sticky-textarea w-full flex-1 bg-transparent resize-none border-none focus:outline-none text-slate-800 leading-snug font-medium" style="font-size:${fSize}px" spellcheck="false">${escapeHtml(item.content)}</textarea>
+          <div class="resize-handle absolute bottom-1 right-1 w-4 h-4 cursor-nwse-resize opacity-70 group-hover:opacity-100 transition-opacity flex items-end justify-end">
+            <span class="w-2.5 h-2.5 border-r-2 border-b-2 border-slate-600 rounded-xs"></span>
           </div>
         `;
+
+        el.querySelectorAll('.btn-note-fsize').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!canCurrentUserEdit()) return;
+            const targetItem = state.items.find((it) => it.id === item.id);
+            if (targetItem) {
+              targetItem.fontSize = Number(btn.dataset.fsize);
+              renderBoardItem(targetItem);
+              persistItemUpsert(targetItem);
+            }
+          });
+        });
 
         const textarea = el.querySelector('.sticky-textarea');
         textarea.addEventListener('input', (e) => {
@@ -1627,13 +1820,28 @@
         el.classList.add('board-image-card', 'rounded-xl', 'bg-white', 'p-1.5', 'border', 'border-slate-200/80');
         el.innerHTML = `
           <img src="${item.content}" draggable="false" class="w-full h-full object-contain rounded-lg pointer-events-none" />
-          <button class="btn-delete-item absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-white shadow-md border border-slate-200 text-slate-600 hover:text-rose-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center" title="Delete Picture">×</button>
-          <div class="resize-handle absolute bottom-1.5 right-1.5 w-5 h-5 rounded-md bg-white/90 shadow-xs border border-slate-200 cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-            <svg class="w-3 h-3 text-slate-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <div class="absolute -top-2.5 left-1.5 flex items-center gap-1 opacity-85 group-hover:opacity-100 transition-opacity">
+            <button type="button" class="btn-img-shrink w-6 h-6 rounded-full bg-white shadow-md border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center" title="Shrink Image">−</button>
+            <button type="button" class="btn-img-grow w-6 h-6 rounded-full bg-white shadow-md border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center" title="Enlarge Image">+</button>
+          </div>
+          <button class="btn-delete-item absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-white shadow-md border border-slate-200 text-slate-600 hover:text-rose-600 font-bold text-xs opacity-85 group-hover:opacity-100 transition-opacity flex items-center justify-center" title="Delete Picture">×</button>
+          <div class="resize-handle absolute bottom-1.5 right-1.5 w-6 h-6 rounded-md bg-blue-600 text-white shadow-md cursor-nwse-resize opacity-85 hover:opacity-100 transition-opacity flex items-center justify-center" style="touch-action:none" title="Drag to Resize Image">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 13v6h-6M5 11V5h6" />
             </svg>
           </div>
         `;
+        const scaleImg = (factor) => {
+          if (!canCurrentUserEdit()) return;
+          const targetItem = state.items.find((it) => it.id === item.id);
+          if (!targetItem) return;
+          targetItem.width = Math.max(90, Math.round(targetItem.width * factor));
+          targetItem.height = Math.max(70, Math.round(targetItem.height * factor));
+          renderBoardItem(targetItem);
+          persistItemUpsert(targetItem);
+        };
+        el.querySelector('.btn-img-shrink')?.addEventListener('click', (e) => { e.stopPropagation(); scaleImg(0.85); });
+        el.querySelector('.btn-img-grow')?.addEventListener('click', (e) => { e.stopPropagation(); scaleImg(1.18); });
       }
 
       const delBtn = el.querySelector('.btn-delete-item');
@@ -1804,6 +2012,21 @@
           itemsContainer.innerHTML = '';
           needsRender = true;
           break;
+        case 'camera_sync':
+          if (msg.senderId !== state.user.id) {
+            state.camera.targetX = Number(msg.x || 0);
+            state.camera.targetY = Math.max(0, Number(msg.y || 0));
+            needsRender = true;
+          }
+          break;
+        case 'perms_update':
+          if (msg.perms && state.user.role === 'Student') {
+            state.perms = Object.assign({ studentWrite: true, studentScroll: true }, msg.perms);
+            state.room.locked = !state.perms.studentWrite;
+            updateBoardLockUI();
+            showToast(state.perms.studentWrite ? 'Writing enabled by teacher' : 'Writing locked by teacher');
+          }
+          break;
       }
     }
 
@@ -1906,8 +2129,9 @@
         btn.classList.toggle('text-slate-600', !isActive);
       });
 
-      viewport.classList.toggle('mode-drawing', toolName === 'pen');
+      viewport.classList.toggle('mode-drawing', toolName === 'pen' || toolName === 'highlighter' || toolName === 'shape');
       viewport.classList.toggle('mode-erasing', toolName === 'eraser');
+      document.getElementById('shapePalette')?.classList.toggle('hidden', toolName !== 'shape');
       updateCursorClass();
     }
 
@@ -2088,7 +2312,7 @@
             sCtx.strokeRect(it.x, it.y, it.width, it.height);
 
             sCtx.fillStyle = '#1e293b';
-            sCtx.font = '500 14px Inter, sans-serif';
+            sCtx.font = `500 ${Number(it.fontSize || 14)}px Inter, sans-serif`;
             const words = String(it.content || '').split(/\s+/);
             let line = '';
             let textY = it.y + 24;
@@ -2113,8 +2337,18 @@
 
         sCtx.restore();
 
+        const lessonTitle = syncFormattedLessonTitle();
         const sliceDataUrl = sliceCanvas.toDataURL('image/jpeg', 0.92);
         pdf.addImage(sliceDataUrl, 'JPEG', marginX, headerH, contentW, contentH);
+
+        // Centered 50% opacity MathiPie watermark
+        pdf.saveGraphicsState();
+        if (pdf.GState) pdf.setGState(new pdf.GState({ opacity: 0.5 }));
+        pdf.setTextColor(148, 163, 184);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(54);
+        pdf.text('MathiPie', pdfW / 2, pdfH / 2 + 20, { align: 'center', angle: 35 });
+        pdf.restoreGraphicsState();
 
         pdf.setDrawColor(226, 232, 240);
         pdf.setLineWidth(0.8);
@@ -2150,7 +2384,7 @@
         pdf.setTextColor(100, 116, 139);
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(8.5);
-        pdf.text('Infinite Class Board • Collaborative Classroom Notes', marginX, footerTop + 18);
+        pdf.text('Copyright - MathiPie.eduspace.work powered by Opened Labs', marginX, footerTop + 18);
         pdf.setFont('helvetica', 'bold');
         pdf.text(`Page ${pageIdx + 1} of ${totalPages}`, pdfW - marginX, footerTop + 18, { align: 'right' });
       }
