@@ -375,6 +375,9 @@
         <button id="btnAddText" title="Add Text Box (T)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all font-serif font-extrabold text-sm leading-none">
           T
         </button>
+        <button id="btnAddMath" title="Math Equation Editor (∑)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all font-serif font-extrabold text-sm leading-none">
+          ∑
+        </button>
         <button id="btnAddSticky" title="Add Sticky Note (S)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -463,6 +466,38 @@
     <div id="pasteHintPill" class="fixed bottom-3 left-3 z-40 hidden sm:flex items-center gap-2 glass-panel rounded-2xl px-3 py-1.5 text-[11px] text-slate-600">
       <span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded-md font-mono text-[10px] text-slate-700">Ctrl+V</span>
       <span>Paste image onto board • Wheel scrolls vertically</span>
+    </div>
+
+    <!-- Selected Shape Quick Action Bar -->
+    <div id="shapeActionBar" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 hidden items-center gap-2 glass-panel rounded-2xl px-3 py-1.5 text-xs font-bold text-slate-700">
+      <span>Shape Selected</span>
+      <span class="text-[10px] text-slate-400">Drag to move • Corner to resize</span>
+      <button id="btnDeleteSelectedShape" type="button" class="px-2.5 py-1 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors">Delete Shape</button>
+    </div>
+
+    <!-- Math Equation Studio Modal -->
+    <div id="mathModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+      <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-serif font-bold text-lg">∑</span>
+            <div>
+              <h3 class="font-bold text-slate-800 text-sm">Math Equation Studio</h3>
+              <p class="text-[11px] text-slate-500">Click symbols or type directly to insert onto the board</p>
+            </div>
+          </div>
+          <button id="btnCloseMathModal" type="button" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100">✕</button>
+        </div>
+        <div class="p-4 space-y-3 max-h-[80vh] overflow-y-auto">
+          <div id="mathPreviewBox" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 min-h-[56px] flex items-center justify-center text-2xl text-slate-900 font-serif tracking-wide break-all text-center">f(x) = ∫ x² dx</div>
+          <textarea id="mathExprInput" rows="2" placeholder="Write or build equation here (e.g. ∫₀^∞ e⁻ˣ dx = 1)..." class="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 text-sm font-mono text-slate-800 focus:outline-none focus:border-indigo-500"></textarea>
+          <div id="mathSymbolsContainer" class="space-y-2 text-xs"></div>
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button id="btnCancelMathModal" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Cancel</button>
+            <button id="btnInsertMathExpr" type="button" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">Insert on Board</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Custom Non-Blocking Notification Toast -->
@@ -627,6 +662,9 @@
       color: '#1e293b',
       size: 4,
       eraserSize: 4,
+      selectedShapeId: null,
+      shapeDragMode: null,
+      shapeDragStart: null,
       isSpacePanning: false,
       perms: { studentWrite: true, studentScroll: true },
 
@@ -1383,6 +1421,26 @@
         drawSmoothStroke(strokeCtx, state.currentStroke);
       }
 
+      if (state.selectedShapeId) {
+        const sel = state.strokes.find((s) => s.id === state.selectedShapeId && s.shape && s.points?.length >= 2);
+        if (sel) {
+          const [p0, p1] = sel.points;
+          const bx = Math.min(p0.x, p1.x) - 6;
+          const by = Math.min(p0.y, p1.y) - 6;
+          const bw = Math.max(16, Math.abs(p1.x - p0.x) + 12);
+          const bh = Math.max(16, Math.abs(p1.y - p0.y) + 12);
+          strokeCtx.save();
+          strokeCtx.setLineDash([5, 4]);
+          strokeCtx.strokeStyle = '#2563eb';
+          strokeCtx.lineWidth = 1.5;
+          strokeCtx.strokeRect(bx, by, bw, bh);
+          strokeCtx.setLineDash([]);
+          strokeCtx.fillStyle = '#2563eb';
+          strokeCtx.fillRect(bx + bw - 6, by + bh - 6, 12, 12);
+          strokeCtx.restore();
+        }
+      }
+
       if (state.tool === 'eraser' && state.eraserPos) {
         const erR = Math.max(6, (state.eraserSize || 4) * 5);
         strokeCtx.beginPath();
@@ -1618,6 +1676,10 @@
       else if (e.key === 'h' || e.key === 'H') setTool('highlighter');
       else if (e.key === 't' || e.key === 'T') createTextBox();
       else if (e.key === 's' || e.key === 'S') createStickyNote();
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedShapeId) {
+        e.preventDefault();
+        deleteSelectedShape();
+      }
     });
 
     window.addEventListener('keyup', (e) => {
@@ -1635,8 +1697,38 @@
       };
     }
 
+    function getShapeBounds(s) {
+      const [p0, p1] = s.points;
+      return {
+        minX: Math.min(p0.x, p1.x),
+        minY: Math.min(p0.y, p1.y),
+        maxX: Math.max(p0.x, p1.x),
+        maxY: Math.max(p0.y, p1.y)
+      };
+    }
+
+    function setSelectedShape(id) {
+      state.selectedShapeId = id || null;
+      const bar = document.getElementById('shapeActionBar');
+      if (bar) {
+        bar.classList.toggle('hidden', !state.selectedShapeId);
+        bar.classList.toggle('flex', Boolean(state.selectedShapeId));
+      }
+      needsRender = true;
+    }
+
+    function deleteSelectedShape() {
+      if (!state.selectedShapeId || !canCurrentUserEdit()) return;
+      const id = state.selectedShapeId;
+      state.strokes = state.strokes.filter((s) => s.id !== id);
+      setSelectedShape(null);
+      persistStrokeRemove([id]);
+    }
+
+    document.getElementById('btnDeleteSelectedShape')?.addEventListener('click', deleteSelectedShape);
+
     viewport.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('header, aside, #webrtcModal, #menuModal, #authLobbyOverlay, button')) return;
+      if (e.target.closest('header, aside, #webrtcModal, #menuModal, #mathModal, #shapeActionBar, #authLobbyOverlay, button')) return;
       if (state.tool === 'select' && e.target.closest('.board-item')) return;
 
       const worldPt = screenToWorld(e.clientX, e.clientY);
@@ -1650,6 +1742,39 @@
       }
 
       if (!canCurrentUserEdit()) return;
+
+      if (state.tool === 'select') {
+        if (state.selectedShapeId) {
+          const curSel = state.strokes.find((s) => s.id === state.selectedShapeId && s.shape && s.points?.length >= 2);
+          if (curSel) {
+            const b = getShapeBounds(curSel);
+            const hx = b.maxX + 6, hy = b.maxY + 6;
+            if (Math.abs(worldPt.x - hx) <= 14 && Math.abs(worldPt.y - hy) <= 14) {
+              state.shapeDragMode = 'resize';
+              state.shapeDragStart = { pt: worldPt, p0: { ...curSel.points[0] }, p1: { ...curSel.points[1] } };
+              viewport.setPointerCapture(e.pointerId);
+              return;
+            }
+          }
+        }
+        const hitShape = [...state.strokes].reverse().find((s) => {
+          if (!s.shape || !s.points || s.points.length < 2) return false;
+          if (state.user.role !== 'Teacher' && s.authorId !== state.user.id && s.authorRole !== 'Student') return false;
+          const b = getShapeBounds(s);
+          return worldPt.x >= b.minX - 10 && worldPt.x <= b.maxX + 10 && worldPt.y >= b.minY - 10 && worldPt.y <= b.maxY + 10;
+        });
+        if (hitShape) {
+          setSelectedShape(hitShape.id);
+          state.shapeDragMode = 'move';
+          state.shapeDragStart = { pt: worldPt, p0: { ...hitShape.points[0] }, p1: { ...hitShape.points[1] } };
+          viewport.setPointerCapture(e.pointerId);
+        } else {
+          setSelectedShape(null);
+        }
+        return;
+      }
+
+      setSelectedShape(null);
 
       if (state.tool === 'pen' || state.tool === 'highlighter' || state.tool === 'shape') {
         state.isDrawing = true;
@@ -1710,6 +1835,24 @@
         return;
       }
 
+      if (state.shapeDragMode && state.selectedShapeId && state.shapeDragStart) {
+        const sel = state.strokes.find((s) => s.id === state.selectedShapeId);
+        if (sel && sel.points?.length >= 2) {
+          const dx = worldPt.x - state.shapeDragStart.pt.x;
+          const dy = worldPt.y - state.shapeDragStart.pt.y;
+          if (state.shapeDragMode === 'move') {
+            sel.points[0] = { x: state.shapeDragStart.p0.x + dx, y: state.shapeDragStart.p0.y + dy };
+            sel.points[1] = { x: state.shapeDragStart.p1.x + dx, y: state.shapeDragStart.p1.y + dy };
+          } else if (state.shapeDragMode === 'resize') {
+            sel.points[1] = { x: worldPt.x, y: worldPt.y };
+          }
+          sel.minY = Math.min(sel.points[0].y, sel.points[1].y);
+          sel.maxY = Math.max(sel.points[0].y, sel.points[1].y);
+          needsRender = true;
+        }
+        return;
+      }
+
       if (!state.isDrawing) return;
 
       if ((state.tool === 'pen' || state.tool === 'highlighter') && state.currentStroke) {
@@ -1734,6 +1877,13 @@
     });
 
     viewport.addEventListener('pointerup', () => {
+      if (state.shapeDragMode && state.selectedShapeId) {
+        const sel = state.strokes.find((s) => s.id === state.selectedShapeId);
+        state.shapeDragMode = null;
+        state.shapeDragStart = null;
+        if (sel) broadcastMessage({ type: 'stroke_update', stroke: sel });
+        return;
+      }
       if (state.isPanning) {
         state.isPanning = false;
         broadcastCamera(true);
@@ -1757,6 +1907,15 @@
           const isOwn = stroke.authorId === state.user.id || stroke.authorRole === 'Student';
           if (!isOwn) return true;
         }
+        if (stroke.shape && stroke.points?.length >= 2) {
+          const b = getShapeBounds(stroke);
+          const hitShape = pt.x >= b.minX - hitRadius && pt.x <= b.maxX + hitRadius && pt.y >= b.minY - hitRadius && pt.y <= b.maxY + hitRadius;
+          if (hitShape) {
+            removedIds.push(stroke.id);
+            if (state.selectedShapeId === stroke.id) setSelectedShape(null);
+          }
+          return !hitShape;
+        }
         if (pt.y < stroke.minY - hitRadius || pt.y > stroke.maxY + hitRadius) return true;
         const hit = stroke.points.some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) < hitRadius);
         if (hit) removedIds.push(stroke.id);
@@ -1767,6 +1926,17 @@
         needsRender = true;
         persistStrokeRemove(removedIds);
       }
+
+      // Also allow eraser to erase Text Boxes and Math Equations
+      const hitItems = state.items.filter((it) => {
+        if (it.type !== 'text' && it.type !== 'math') return false;
+        if (state.user.role !== 'Teacher') {
+          const isOwn = it.authorId === state.user.id || it.authorRole === 'Student';
+          if (!isOwn) return false;
+        }
+        return pt.x >= it.x - hitRadius && pt.x <= it.x + it.width + hitRadius && pt.y >= it.y - hitRadius && pt.y <= it.y + it.height + hitRadius;
+      });
+      hitItems.forEach((it) => removeBoardItem(it.id, true));
     }
 
     function createTextBox(customData = null) {
@@ -1781,7 +1951,9 @@
         content: customData?.content ?? '',
         color: customData?.color || state.color || '#1e293b',
         fontSize: customData?.fontSize || 20,
-        rotation: 0
+        rotation: 0,
+        authorId: state.user.id,
+        authorRole: state.user.role
       };
       state.items.push(item);
       renderBoardItem(item);
@@ -1918,30 +2090,35 @@
       el.style.transform = `rotate(${item.rotation || 0}deg)`;
 
       const TEXT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 64, 72, 84, 96, 112, 128, 148, 168, 184, 200];
-      if (item.type === 'sticky' || item.type === 'text') {
+      if (item.type === 'sticky' || item.type === 'text' || item.type === 'math') {
         const isText = item.type === 'text';
-        if (isText) {
-          el.classList.add('rounded-xl', 'p-2', 'flex', 'flex-col', 'border', 'border-dashed', 'border-transparent', 'hover:border-blue-400/70', 'bg-transparent');
+        const isMath = item.type === 'math';
+        if (isText || isMath) {
+          el.classList.add('rounded-xl', 'p-2', 'flex', 'flex-col', 'border', 'border-dashed', 'border-transparent', isMath ? 'hover:border-indigo-400/80' : 'hover:border-blue-400/70', 'bg-transparent');
           el.style.backgroundColor = 'transparent';
         } else {
           el.classList.add('sticky-note', 'rounded-xl', 'p-3.5', 'flex', 'flex-col');
           el.style.backgroundColor = item.bg || '#fef08a';
         }
         const existingTa = el.querySelector('.sticky-textarea');
-        if (existingTa && document.activeElement === existingTa) return;
-        const fSize = Number(item.fontSize || (isText ? 20 : 14));
+        if (!isMath && existingTa && document.activeElement === existingTa) return;
+        const fSize = Number(item.fontSize || (isMath ? 28 : isText ? 20 : 14));
         const tColor = item.color || '#1e293b';
         el.innerHTML = `
-          <div class="drag-handle w-full h-5 cursor-grab active:cursor-grabbing flex items-center justify-between ${isText ? 'opacity-0 group-hover:opacity-100 bg-white/90 rounded-lg px-1.5 shadow-xs' : 'opacity-75 group-hover:opacity-100'} transition-opacity -mt-1 mb-1">
+          <div class="drag-handle w-full h-5 cursor-grab active:cursor-grabbing flex items-center justify-between ${(isText || isMath) ? 'opacity-0 group-hover:opacity-100 bg-white/95 rounded-lg px-1.5 shadow-xs' : 'opacity-75 group-hover:opacity-100'} transition-opacity -mt-1 mb-1">
             <div class="flex items-center gap-0.5">
-              <button type="button" class="btn-note-fdown w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Decrease Text Size">−</button>
+              <button type="button" class="btn-note-fdown w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Decrease Size">−</button>
               <span class="note-fsize-label text-[10px] font-mono font-bold text-slate-700 px-1">${fSize}</span>
-              <button type="button" class="btn-note-fup w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Increase Text Size">+</button>
+              <button type="button" class="btn-note-fup w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Increase Size">+</button>
+              ${isMath ? `<button type="button" class="btn-math-edit ml-1 px-1.5 h-4 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold" title="Edit Equation">Edit</button>` : ''}
             </div>
             <button class="btn-delete-item text-slate-600 hover:text-rose-600 text-xs font-bold px-1" title="Remove">×</button>
           </div>
-          <textarea placeholder="${isText ? 'Type text here...' : ''}" class="sticky-textarea w-full flex-1 bg-transparent resize-none border-none focus:outline-none leading-snug font-medium" style="font-size:${fSize}px;color:${tColor}" spellcheck="false">${escapeHtml(item.content)}</textarea>
-          <div class="resize-handle absolute bottom-1 right-1 w-4 h-4 cursor-nwse-resize ${isText ? 'opacity-0 group-hover:opacity-100' : 'opacity-70 group-hover:opacity-100'} transition-opacity flex items-end justify-end">
+          ${isMath
+            ? `<div class="math-display w-full flex-1 flex items-center justify-start font-serif leading-snug select-none overflow-hidden break-words" style="font-size:${fSize}px;color:${tColor}">${escapeHtml(item.content)}</div>`
+            : `<textarea placeholder="${isText ? 'Type text here...' : ''}" class="sticky-textarea w-full flex-1 bg-transparent resize-none border-none focus:outline-none leading-snug font-medium" style="font-size:${fSize}px;color:${tColor}" spellcheck="false">${escapeHtml(item.content)}</textarea>`
+          }
+          <div class="resize-handle absolute bottom-1 right-1 w-4 h-4 cursor-nwse-resize ${(isText || isMath) ? 'opacity-0 group-hover:opacity-100' : 'opacity-70 group-hover:opacity-100'} transition-opacity flex items-end justify-end">
             <span class="w-2.5 h-2.5 border-r-2 border-b-2 border-slate-600 rounded-xs"></span>
           </div>
         `;
@@ -1950,11 +2127,11 @@
           if (!canCurrentUserEdit()) return;
           const targetItem = state.items.find((it) => it.id === item.id);
           if (!targetItem) return;
-          const cur = Number(targetItem.fontSize || (isText ? 20 : 14));
+          const cur = Number(targetItem.fontSize || (isMath ? 28 : isText ? 20 : 14));
           const idx = TEXT_SIZES.findIndex((s) => s >= cur);
           const nextIdx = Math.max(0, Math.min(TEXT_SIZES.length - 1, (idx === -1 ? 2 : idx) + delta));
           targetItem.fontSize = TEXT_SIZES[nextIdx];
-          const taEl = el.querySelector('.sticky-textarea');
+          const taEl = el.querySelector('.sticky-textarea') || el.querySelector('.math-display');
           const lblEl = el.querySelector('.note-fsize-label');
           if (taEl) taEl.style.fontSize = `${targetItem.fontSize}px`;
           if (lblEl) lblEl.textContent = String(targetItem.fontSize);
@@ -1962,16 +2139,19 @@
         };
         el.querySelector('.btn-note-fdown')?.addEventListener('click', (e) => { e.stopPropagation(); stepSize(-1); });
         el.querySelector('.btn-note-fup')?.addEventListener('click', (e) => { e.stopPropagation(); stepSize(1); });
+        el.querySelector('.btn-math-edit')?.addEventListener('click', (e) => { e.stopPropagation(); openMathModal(item.id); });
 
         const textarea = el.querySelector('.sticky-textarea');
-        textarea.addEventListener('input', (e) => {
-          if (!canCurrentUserEdit()) return;
-          const targetItem = state.items.find((it) => it.id === item.id);
-          if (targetItem) {
-            targetItem.content = e.target.value;
-            persistItemUpsert(targetItem);
-          }
-        });
+        if (textarea) {
+          textarea.addEventListener('input', (e) => {
+            if (!canCurrentUserEdit()) return;
+            const targetItem = state.items.find((it) => it.id === item.id);
+            if (targetItem) {
+              targetItem.content = e.target.value;
+              persistItemUpsert(targetItem);
+            }
+          });
+        }
       } else if (item.type === 'image') {
         el.classList.add('board-image-card', 'rounded-xl', 'bg-white', 'p-1.5', 'border', 'border-slate-200/80');
         el.innerHTML = `
@@ -2130,6 +2310,14 @@
         case 'stroke_add':
           if (!state.strokes.some((s) => s.id === msg.stroke.id)) {
             state.strokes.push(msg.stroke);
+            needsRender = true;
+          }
+          break;
+        case 'stroke_update':
+          if (msg.stroke) {
+            const idx = state.strokes.findIndex((s) => s.id === msg.stroke.id);
+            if (idx >= 0) state.strokes[idx] = msg.stroke;
+            else state.strokes.push(msg.stroke);
             needsRender = true;
           }
           break;
@@ -2304,7 +2492,14 @@
     document.querySelectorAll('.color-swatch').forEach((swatch) => {
       swatch.addEventListener('click', () => {
         state.color = swatch.dataset.color;
-        if (state.tool === 'eraser' || state.tool === 'pan') setTool('pen');
+        if (state.selectedShapeId) {
+          const sel = state.strokes.find((s) => s.id === state.selectedShapeId);
+          if (sel) {
+            sel.color = state.color;
+            needsRender = true;
+            broadcastMessage({ type: 'stroke_update', stroke: sel });
+          }
+        } else if (state.tool === 'eraser' || state.tool === 'pan') setTool('pen');
         const activeCard = document.activeElement?.closest?.('.board-item');
         if (activeCard) {
           const targetItem = state.items.find((it) => it.id === activeCard.id && it.type === 'text');
@@ -2327,7 +2522,14 @@
       state.size = Math.round(lv * 1.6 * 10) / 10;
       const lbl = document.getElementById('penSizeLabel');
       if (lbl) lbl.textContent = String(lv);
-      if (state.tool === 'eraser' || state.tool === 'pan' || state.tool === 'select') setTool('pen');
+      if (state.selectedShapeId) {
+        const sel = state.strokes.find((s) => s.id === state.selectedShapeId);
+        if (sel) {
+          sel.size = state.size;
+          needsRender = true;
+          broadcastMessage({ type: 'stroke_update', stroke: sel });
+        }
+      } else if (state.tool === 'eraser' || state.tool === 'pan' || state.tool === 'select') setTool('pen');
     });
 
     document.getElementById('eraserSizeSlider')?.addEventListener('input', (e) => {
@@ -2340,6 +2542,99 @@
 
     document.getElementById('btnAddText')?.addEventListener('click', () => createTextBox());
     document.getElementById('btnAddSticky').addEventListener('click', () => createStickyNote());
+
+    // Math Equation Studio Logic
+    let editingMathId = null;
+    const MATH_GROUPS = [
+      { label: 'Algebra & Arithmetic', syms: ['+','−','×','÷','=','≠','≈','<','>','≤','≥','±','√','∛','²','³','ⁿ','⁻¹','⁄','|x|','(',')','[',']','{','}'] },
+      { label: 'Calculus, Vectors & Logic', syms: ['∫','∬','∮','∑','∏','lim ','d/dx ','∂','∇','∞','→','⇒','⇔','∴','∵','∀','∃','∈','∉','⊂','⊆','∪','∩','∅','ℕ','ℤ','ℚ','ℝ','ℂ'] },
+      { label: 'Trig, Logs & Greek', syms: ['sin(','cos(','tan(','csc(','sec(','cot(','log(','ln(','eˣ','π','θ','°','α','β','γ','δ','ε','λ','μ','σ','φ','ω','Δ','Ω'] }
+    ];
+    const mathSymBox = document.getElementById('mathSymbolsContainer');
+    if (mathSymBox) {
+      mathSymBox.innerHTML = MATH_GROUPS.map((g) => `
+        <div>
+          <div class="text-[10px] font-bold text-slate-400 uppercase mb-1">${g.label}</div>
+          <div class="flex flex-wrap gap-1">
+            ${g.syms.map((s) => `<button type="button" class="math-sym px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 font-serif text-sm text-slate-800" data-sym="${s}">${s}</button>`).join('')}
+          </div>
+        </div>
+      `).join('');
+      mathSymBox.querySelectorAll('.math-sym').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('mathExprInput');
+          if (!inp) return;
+          const start = inp.selectionStart ?? inp.value.length;
+          const end = inp.selectionEnd ?? inp.value.length;
+          const sym = btn.dataset.sym || '';
+          inp.value = inp.value.slice(0, start) + sym + inp.value.slice(end);
+          inp.focus();
+          inp.selectionStart = inp.selectionEnd = start + sym.length;
+          const prev = document.getElementById('mathPreviewBox');
+          if (prev) prev.textContent = inp.value || 'f(x) = ∫ x² dx';
+        });
+      });
+    }
+    document.getElementById('mathExprInput')?.addEventListener('input', (e) => {
+      const prev = document.getElementById('mathPreviewBox');
+      if (prev) prev.textContent = e.target.value || 'f(x) = ∫ x² dx';
+    });
+    function openMathModal(itemId = null) {
+      if (!canCurrentUserEdit()) return;
+      editingMathId = itemId;
+      const modal = document.getElementById('mathModal');
+      const inp = document.getElementById('mathExprInput');
+      const prev = document.getElementById('mathPreviewBox');
+      const btn = document.getElementById('btnInsertMathExpr');
+      const existing = itemId ? state.items.find((it) => it.id === itemId) : null;
+      const val = existing ? existing.content : '';
+      if (inp) inp.value = val;
+      if (prev) prev.textContent = val || 'f(x) = ∫ x² dx';
+      if (btn) btn.textContent = existing ? 'Update Equation' : 'Insert on Board';
+      modal?.classList.remove('hidden');
+      modal?.classList.add('flex');
+      setTimeout(() => inp?.focus(), 40);
+    }
+    function closeMathModal() {
+      const modal = document.getElementById('mathModal');
+      modal?.classList.add('hidden');
+      modal?.classList.remove('flex');
+      editingMathId = null;
+    }
+    document.getElementById('btnAddMath')?.addEventListener('click', () => openMathModal(null));
+    document.getElementById('btnCloseMathModal')?.addEventListener('click', closeMathModal);
+    document.getElementById('btnCancelMathModal')?.addEventListener('click', closeMathModal);
+    document.getElementById('btnInsertMathExpr')?.addEventListener('click', () => {
+      const expr = (document.getElementById('mathExprInput')?.value || '').trim();
+      if (!expr) return;
+      if (editingMathId) {
+        const existing = state.items.find((it) => it.id === editingMathId);
+        if (existing) {
+          existing.content = expr;
+          renderBoardItem(existing);
+          persistItemUpsert(existing);
+        }
+      } else {
+        const item = {
+          id: 'math_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: 'math',
+          x: state.camera.x + window.innerWidth * 0.34 + (Math.random() * 24 - 12),
+          y: state.camera.y + window.innerHeight * 0.32 + (Math.random() * 24 - 12),
+          width: Math.max(240, Math.min(520, expr.length * 16 + 48)),
+          height: 80,
+          content: expr,
+          color: state.color || '#1e293b',
+          fontSize: 28,
+          rotation: 0,
+          authorId: state.user.id,
+          authorRole: state.user.role
+        };
+        state.items.push(item);
+        renderBoardItem(item);
+        persistItemUpsert(item);
+      }
+      closeMathModal();
+    });
 
     const webrtcModal = document.getElementById('webrtcModal');
     document.getElementById('btnOpenConnect').addEventListener('click', () => {
@@ -2478,7 +2773,7 @@
             sCtx.fillRect(it.x, it.y, it.width, it.height);
             sCtx.strokeRect(it.x, it.y, it.width, it.height);
             sCtx.drawImage(loadedImages[it.id], it.x + 4, it.y + 4, it.width - 8, it.height - 8);
-          } else if (it.type === 'sticky' || it.type === 'text') {
+          } else if (it.type === 'sticky' || it.type === 'text' || it.type === 'math') {
             if (it.type === 'sticky') {
               sCtx.fillStyle = it.bg || '#fef08a';
               sCtx.fillRect(it.x, it.y, it.width, it.height);
@@ -2487,10 +2782,10 @@
               sCtx.strokeRect(it.x, it.y, it.width, it.height);
             }
 
-            const fSz = Number(it.fontSize || (it.type === 'text' ? 20 : 14));
+            const fSz = Number(it.fontSize || (it.type === 'math' ? 28 : it.type === 'text' ? 20 : 14));
             const lineH = Math.round(fSz * 1.25);
             sCtx.fillStyle = it.color || '#1e293b';
-            sCtx.font = `500 ${fSz}px Inter, sans-serif`;
+            sCtx.font = it.type === 'math' ? `500 ${fSz}px Georgia, serif` : `500 ${fSz}px Inter, sans-serif`;
             const words = String(it.content || '').split(/\s+/);
             let line = '';
             let textY = it.y + fSz + 8;
