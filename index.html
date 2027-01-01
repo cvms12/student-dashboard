@@ -391,33 +391,19 @@
           <div>
             <div class="px-3 mb-2 text-[10px] font-bold tracking-wider uppercase text-slate-400/80">Classroom Tools</div>
             <div class="space-y-1">
-              <a href="./live-classroom.html?v=20270101lc39" target="_blank" rel="noopener" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
+              <a href="./live-classroom.html?v=20270101lc40" target="_blank" rel="noopener" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
                   Live Classroom
                 </span>
                 <span id="navLiveClassChip" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500 text-white animate-pulse">● ON</span>
               </a>
-              <button data-nav="cobrowser" onclick="navigate('cobrowser')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
-                <span class="flex items-center gap-3">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-                  CoBrowser
-                </span>
-                <span id="navCbChip" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-500 text-white animate-pulse">● LIVE</span>
-              </button>
               <button data-nav="whiteboard" onclick="navigate('whiteboard')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
                   Live Whiteboard
                 </span>
                 <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">1:1</span>
-              </button>
-              <button data-nav="meet" onclick="navigate('meet')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
-                <span class="flex items-center gap-3">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/></svg>
-                  Live Session
-                </span>
-                <span id="navMeetChip" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">MEET</span>
               </button>
               <button data-nav="chat" onclick="navigate('chat')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-300 hover:bg-sidebarHover hover:text-white transition-all">
                 <span class="flex items-center gap-3">
@@ -764,7 +750,25 @@
       return results.sort((a, b) => a.startMs - b.startMs);
     };
     const isWithinUpcomingSessionWindow = () => getHomeUpcomingClasses24h().some((c) => c.isActive);
-    const isSessionJoinGreen = () => isStudentMeetLive() || isWithinUpcomingSessionWindow();
+    const getJoinSessionState = () => {
+      if (hub.isTeacher() || isStudentMeetLive()) return 'green';
+      if (isWithinUpcomingSessionWindow()) return 'orange';
+      return 'locked';
+    };
+    const isSessionJoinGreen = () => getJoinSessionState() === 'green';
+    const getHomeJoinBtnClass = (st) => {
+      if (st === 'green') return 'text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse transition';
+      if (st === 'orange') return 'text-[11px] font-bold px-3 py-1.5 rounded-lg bg-amber-500 text-white hover:bg-amber-400 ring-4 ring-amber-400/30 animate-pulse transition';
+      return 'text-[11px] font-bold px-3 py-1.5 rounded-lg bg-white/20 text-white/60 cursor-not-allowed opacity-70 transition';
+    };
+    function openLiveClassroomFromJoin() {
+      const st = getJoinSessionState();
+      if (st === 'locked') {
+        showToast('Join Session is available only 10 minutes before and during your scheduled session.');
+        return;
+      }
+      window.open('./live-classroom.html?v=20270101lc40', '_blank', 'noopener');
+    }
     const isBackupMeetGreen = () => {
       const nowMs = Date.now();
       return isStudentMeetLive() || getHomeUpcomingClasses24h().some((c) => nowMs >= c.startMs - 15 * 60 * 1000 && nowMs <= c.endMs);
@@ -795,9 +799,12 @@
         const statusText = nowMs >= c.startMs
           ? 'In Progress'
           : `Starts in ${formatCountdown(c.startMs - nowMs)}`;
-        const btnHtml = c.isActive
-          ? `<button onclick="navigate('meet')" class="shrink-0 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm ring-2 ring-emerald-500/25 transition">● Join Now →</button>`
-          : `<button type="button" disabled title="Active 10 minutes before session time" class="shrink-0 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold cursor-not-allowed">Join Now</button>`;
+        const st = isStudentMeetLive() ? 'green' : (c.isActive ? 'orange' : 'locked');
+        const btnHtml = st === 'green'
+          ? `<button onclick="openLiveClassroomFromJoin()" class="shrink-0 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm ring-2 ring-emerald-500/25 transition">● Join Session →</button>`
+          : st === 'orange'
+            ? `<button onclick="openLiveClassroomFromJoin()" class="shrink-0 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm ring-2 ring-amber-500/25 transition">● Join Session →</button>`
+            : `<button type="button" disabled title="Active 10 minutes before session time" class="shrink-0 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold cursor-not-allowed">Join Session</button>`;
         return `
           <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="min-w-0">
@@ -1096,9 +1103,10 @@
         if (tc) tc.innerHTML = renderHomeUpcomingClassesHtml();
         const jb = document.getElementById('homeJoinSessionBtn');
         if (jb) {
-          const green = isSessionJoinGreen();
-          jb.className = `text-[11px] font-bold px-3 py-1.5 rounded-lg ${green ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition`;
-          jb.textContent = green ? '● Join Session' : 'Join Session';
+          const st = getJoinSessionState();
+          jb.className = getHomeJoinBtnClass(st);
+          jb.disabled = st === 'locked';
+          jb.textContent = st === 'locked' ? 'Join Session' : '● Join Session';
         }
         const bm = document.getElementById('homeBackupMeetBtn');
         if (bm) {
@@ -1141,9 +1149,10 @@
         if (activeView === 'home') {
           const jb = document.getElementById('homeJoinSessionBtn');
           if (jb) {
-            const green = isSessionJoinGreen();
-            jb.className = `text-[11px] font-bold px-3 py-1.5 rounded-lg ${green ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition`;
-            jb.textContent = green ? '● Join Session' : 'Join Session';
+            const st = getJoinSessionState();
+            jb.className = getHomeJoinBtnClass(st);
+            jb.disabled = st === 'locked';
+            jb.textContent = st === 'locked' ? 'Join Session' : '● Join Session';
           }
           const bm = document.getElementById('homeBackupMeetBtn');
           if (bm) {
@@ -1296,7 +1305,7 @@
                 <h2 class="text-lg sm:text-xl font-bold tracking-tight">Good Day, ${esc(firstName)}</h2>
                 <p class="text-xs sm:text-sm text-blue-100 mt-0.5">100 MPC = ₹1 • Max 5 levels/day • XP &amp; MPC reset on the 1st of every month.</p>
                 <div class="mt-3 flex flex-wrap gap-2">
-                  <button id="homeJoinSessionBtn" onclick="navigate('meet')" class="text-[11px] font-bold px-3 py-1.5 rounded-lg ${isSessionJoinGreen() ? 'bg-emerald-500 text-white hover:bg-emerald-400 ring-4 ring-emerald-400/30 animate-pulse' : 'bg-white text-indigo-800 hover:bg-blue-50'} transition">${isSessionJoinGreen() ? '● Join Session' : 'Join Session'}</button>
+                  ${(() => { const st = getJoinSessionState(); return `<button id="homeJoinSessionBtn" onclick="openLiveClassroomFromJoin()" ${st === 'locked' ? 'disabled title="Opens 10 minutes before your scheduled session"' : ''} class="${getHomeJoinBtnClass(st)}">${st === 'locked' ? 'Join Session' : '● Join Session'}</button>`; })()}
                   <button id="homeBackupMeetBtn" onclick="openBackupMeetLink()" class="${getBackupMeetBtnClass(isBackupMeetGreen())}">
                     ${renderBackupMeetBtnInner(isBackupMeetGreen())}
                   </button>
