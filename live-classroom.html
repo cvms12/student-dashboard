@@ -436,9 +436,16 @@
 
     function attachDataChannel(dc) {
       state.dc = dc;
+      clearInterval(state.dcKeepAlive);
       dc.onopen = () => {
         sendRtcData({ type: 'HELLO', name: state.user?.fullName || (state.isTeacher ? 'Teacher' : 'Student') });
         syncRemoteConnectedUI(state.remoteName, !document.getElementById('remoteVideo').classList.contains('hidden'));
+        state.dcKeepAlive = setInterval(() => {
+          if (state.dc?.readyState === 'open') sendRtcData({ type: 'PING', ts: Date.now() });
+        }, 5000);
+      };
+      dc.onclose = () => {
+        clearInterval(state.dcKeepAlive);
       };
       dc.onmessage = (e) => {
         try {
@@ -500,13 +507,23 @@
           const rv = document.getElementById('remoteVideo');
           const hasVid = Boolean(rv.srcObject && rv.srcObject.getVideoTracks().some((t) => t.readyState === 'live'));
           syncRemoteConnectedUI(state.remoteName, hasVid);
-        } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+        } else if (pc.iceConnectionState === 'failed') {
           setRtcStatus('error');
           setTimeout(() => {
-            if (state.sessionOn && state.pc === pc && (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected')) {
+            if (state.sessionOn && state.pc === pc && pc.iceConnectionState === 'failed') {
               startNativeWebRTC();
             }
           }, 3000);
+        } else if (pc.iceConnectionState === 'disconnected') {
+          // Transient ICE 'disconnected' is normal when mics/cams are muted; keep green if DataChannel is open
+          if (state.dc?.readyState !== 'open') {
+            setTimeout(() => {
+              if (state.sessionOn && state.pc === pc && pc.iceConnectionState === 'disconnected' && state.dc?.readyState !== 'open') {
+                setRtcStatus('error');
+                startNativeWebRTC();
+              }
+            }, 8000);
+          }
         }
       };
 
