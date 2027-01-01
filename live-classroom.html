@@ -116,6 +116,7 @@
 
       <!-- Right Leave / End Button -->
       <div class="flex items-center gap-2 shrink-0">
+        <button id="btnToggleLeftPanel" type="button" title="Collapse / Expand Side Panel" class="hidden lg:inline-flex px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">◀ Panel</button>
         <span id="lcRoomBadge" class="hidden lg:inline-block px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-mono text-slate-300">—</span>
         <button id="btnLeaveOrEndSession" type="button" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition shadow-md shadow-rose-600/20">
           Leave Session
@@ -127,7 +128,7 @@
     <div class="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 p-2.5 overflow-hidden">
 
       <!-- LEFT SMALL PANEL: Video/Audio, Students & Tools -->
-      <aside class="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-2.5 bg-slate-900/95 border border-slate-800/90 rounded-2xl p-2.5 overflow-y-auto studio-scroll">
+      <aside id="lcLeftPanel" class="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-2.5 bg-slate-900/95 border border-slate-800/90 rounded-2xl p-2.5 overflow-y-auto studio-scroll">
 
         <!-- Video / Audio Connection Status Pill (Green = Connected, Red = Issue, Auto-Synced) -->
         <div class="px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center gap-2">
@@ -672,13 +673,50 @@
         const active = b.dataset.lcTool === toolId;
         b.className = `lc-top-tool px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 ${active ? 'font-bold bg-indigo-600 text-white' : 'font-semibold text-slate-300 hover:text-white'}`;
       });
+      savePersistedSession();
       renderWorkspace();
     }
 
-    async function enterLiveClassroomUI() {
+    function getPersistKey() {
+      return `cvms12_lc_session_${state.user?.id || 'guest'}`;
+    }
+
+    function savePersistedSession() {
+      if (!state.sessionOn) return;
+      try {
+        localStorage.setItem(getPersistKey(), JSON.stringify({
+          active: true,
+          studentId: state.selectedStudentId || '',
+          sessionStartedAt: state.sessionStartedAt || Date.now(),
+          activeTool: state.activeTool,
+          multiCount: state.multiCount
+        }));
+      } catch {}
+    }
+
+    function loadPersistedSession() {
+      try {
+        const raw = localStorage.getItem(getPersistKey());
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }
+    }
+
+    function clearPersistedSession() {
+      try { localStorage.removeItem(getPersistKey()); } catch {}
+    }
+
+    function formatElapsed(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return h > 0 ? `${String(h).padStart(2, '0')}:${m}:${s}` : `${m}:${s}`;
+    }
+
+    async function enterLiveClassroomUI(startedAtOverride = 0) {
       state.sessionOn = true;
       state.waitingToEnter = false;
-      state.sessionStartedAt = Date.now();
+      state.sessionStartedAt = Number(startedAtOverride) > 0 ? Number(startedAtOverride) : (state.sessionStartedAt || Date.now());
       const ctx = getContext();
 
       document.getElementById('lcLobbyScreen').classList.add('hidden');
@@ -690,15 +728,15 @@
       document.getElementById('localAvatar').textContent = ctx.name.charAt(0).toUpperCase();
       document.getElementById('btnLeaveOrEndSession').textContent = state.isTeacher ? 'End Session (Teacher)' : 'Leave Session';
 
+      const tickTimer = () => {
+        document.getElementById('lcSessionTimer').textContent = formatElapsed(Date.now() - state.sessionStartedAt);
+      };
+      tickTimer();
       clearInterval(state.timerInterval);
-      state.timerInterval = setInterval(() => {
-        const sec = Math.floor((Date.now() - state.sessionStartedAt) / 1000);
-        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-        const ss = String(sec % 60).padStart(2, '0');
-        document.getElementById('lcSessionTimer').textContent = `${mm}:${ss}`;
-      }, 1000);
+      state.timerInterval = setInterval(tickTimer, 1000);
 
-      renderWorkspace();
+      savePersistedSession();
+      setActiveTool(state.activeTool);
       await initLocalMedia(true, true);
       await startNativeWebRTC();
     }
@@ -706,6 +744,8 @@
     function exitToLobby(reasonMsg) {
       state.sessionOn = false;
       state.waitingToEnter = false;
+      state.sessionStartedAt = 0;
+      clearPersistedSession();
       clearInterval(state.timerInterval);
       cleanupWebRTC();
       if (state.localStream) {
@@ -760,7 +800,7 @@
         const ses = res.value || null;
         const teacherLive = Boolean(ses && ses.status === 'live');
         if (state.waitingToEnter && teacherLive) {
-          await enterLiveClassroomUI();
+          await enterLiveClassroomUI(ses.sessionStartedAt || Date.now());
           showToast('Teacher entered! Joining Live Classroom…');
           return;
         }
@@ -865,13 +905,28 @@
       }
     });
 
+    document.getElementById('btnToggleLeftPanel').addEventListener('click', () => {
+      const panel = document.getElementById('lcLeftPanel');
+      const btn = document.getElementById('btnToggleLeftPanel');
+      const hidden = panel.classList.toggle('hidden');
+      btn.textContent = hidden ? '▶ Panel' : '◀ Panel';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!state.sessionOn || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (e.key.toLowerCase() === 'm') document.getElementById('btnToggleMic').click();
+      else if (e.key.toLowerCase() === 'c') document.getElementById('btnToggleCam').click();
+      else if (e.key.toLowerCase() === 'f') document.getElementById('btnWorkspaceFullscreen').click();
+    });
+
     document.getElementById('btnTeacherEnter').addEventListener('click', async () => {
       state.selectedStudentId = document.getElementById('lobbyStudentSelect').value;
       if (!state.selectedStudentId) return showToast('Please select a student first.');
+      const startedAt = Date.now();
       try {
-        await hub.teacherSaveMeet(state.selectedStudentId, { status: 'live', hostName: state.user?.fullName || 'Teacher', updatedAt: Date.now() });
+        await hub.teacherSaveMeet(state.selectedStudentId, { status: 'live', hostName: state.user?.fullName || 'Teacher', sessionStartedAt: startedAt, updatedAt: startedAt });
       } catch {}
-      await enterLiveClassroomUI();
+      await enterLiveClassroomUI(startedAt);
     });
 
     document.getElementById('btnStudentJoin').addEventListener('click', async () => {
@@ -879,7 +934,7 @@
       try {
         const res = await hub.getMeetState();
         if (res.ok && res.value?.status === 'live') {
-          await enterLiveClassroomUI();
+          await enterLiveClassroomUI(res.value?.sessionStartedAt || Date.now());
           return;
         }
       } catch {}
@@ -905,15 +960,36 @@
       state.isTeacher = hub.isTeacher();
       document.getElementById('lobbyUserSubtitle').textContent = `${state.user.fullName || state.user.email} (${state.isTeacher ? 'Teacher' : 'Student'})`;
 
+      const saved = loadPersistedSession();
       if (state.isTeacher) {
         document.getElementById('lobbyTeacherBox').classList.remove('hidden');
         try {
           const ov = await hub.teacherOverview();
           if (ov.ok) state.students = ov.students || [];
         } catch {}
+        if (saved?.studentId) state.selectedStudentId = saved.studentId;
         renderTeacherStudentOptions();
+        if (saved?.active && state.selectedStudentId) {
+          if (saved.activeTool) state.activeTool = saved.activeTool;
+          if (saved.multiCount) state.multiCount = saved.multiCount;
+          await enterLiveClassroomUI(saved.sessionStartedAt);
+        }
       } else {
         document.getElementById('lobbyStudentBox').classList.remove('hidden');
+        if (saved?.active) {
+          try {
+            const res = await hub.getMeetState();
+            if (res.ok && res.value?.status === 'ended') {
+              clearPersistedSession();
+            } else {
+              if (saved.activeTool) state.activeTool = saved.activeTool;
+              if (saved.multiCount) state.multiCount = saved.multiCount;
+              await enterLiveClassroomUI(res.value?.sessionStartedAt || saved.sessionStartedAt);
+            }
+          } catch {
+            await enterLiveClassroomUI(saved.sessionStartedAt);
+          }
+        }
         await pollLobbyStudentState();
         state.lobbyPollTimer = setInterval(pollLobbyStudentState, 2500);
       }
