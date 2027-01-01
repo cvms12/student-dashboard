@@ -371,7 +371,7 @@
       cbUrl.searchParams.set('role', role);
       cbUrl.searchParams.set('name', name);
       cbUrl.searchParams.set('autoJoin', '1');
-      cbUrl.searchParams.set('v', '20270101cb1');
+      cbUrl.searchParams.set('v', '20270101cb2');
 
       return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
     }
@@ -489,6 +489,7 @@
         if (state.isTeacher) {
           sendRtcData({ type: 'TOOL_SYNC', tool: state.activeTool, multiCount: state.multiCount });
         }
+        notifyCoBrowserBridgeStatus(true);
         syncRemoteConnectedUI(state.remoteName, !document.getElementById('remoteVideo').classList.contains('hidden'));
         state.dcKeepAlive = setInterval(() => {
           if (state.dc?.readyState === 'open') sendRtcData({ type: 'PING', ts: Date.now() });
@@ -496,6 +497,7 @@
       };
       dc.onclose = () => {
         clearInterval(state.dcKeepAlive);
+        notifyCoBrowserBridgeStatus(false);
       };
       dc.onmessage = (e) => {
         try {
@@ -506,6 +508,12 @@
             syncRemoteConnectedUI(msg.name || 'Partner', hasVid);
             if (state.isTeacher) {
               sendRtcData({ type: 'TOOL_SYNC', tool: state.activeTool, multiCount: state.multiCount });
+            }
+            notifyCoBrowserBridgeStatus(true);
+          } else if (msg.type === 'CB_SYNC' && msg.packet) {
+            const cbFrame = document.querySelector('#lcWorkspaceBody iframe');
+            if (cbFrame && cbFrame.contentWindow) {
+              cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: msg.packet }, '*');
             }
           } else if (msg.type === 'TOOL_SYNC' && !state.isTeacher) {
             applyTeacherToolSync(msg.tool, msg.multiCount);
@@ -712,11 +720,29 @@
       } else if (state.activeTool === 'whiteboard') {
         body.innerHTML = `<iframe src="${esc(ctx.wbUrl)}" class="w-full h-full border-0 bg-slate-950" allow="fullscreen"></iframe>`;
       } else if (state.activeTool === 'cobrowser') {
-        body.innerHTML = `<iframe src="${esc(ctx.cbUrl)}" class="w-full h-full border-0 bg-slate-950" allow="camera; microphone; display-capture; fullscreen"></iframe>`;
+        body.innerHTML = `<iframe id="lcCoBrowserFrame" src="${esc(ctx.cbUrl)}" class="w-full h-full border-0 bg-slate-950" allow="camera; microphone; display-capture; fullscreen"></iframe>`;
+        const cbFrame = document.getElementById('lcCoBrowserFrame');
+        if (cbFrame) {
+          cbFrame.addEventListener('load', () => notifyCoBrowserBridgeStatus(state.dc?.readyState === 'open'));
+        }
       } else {
         body.innerHTML = `<iframe src="${esc(ctx.buildInfUrl())}" class="w-full h-full border-0 bg-[#faf9f5]" allow="camera; microphone; clipboard-read; clipboard-write; fullscreen"></iframe>`;
       }
     }
+
+    function notifyCoBrowserBridgeStatus(connected) {
+      const cbFrame = document.getElementById('lcCoBrowserFrame');
+      if (cbFrame && cbFrame.contentWindow) {
+        cbFrame.contentWindow.postMessage({ type: 'LC_RTC_STATUS', connected: Boolean(connected) }, '*');
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (msg && msg.type === 'CB_SYNC_OUT' && msg.packet) {
+        sendRtcData({ type: 'CB_SYNC', packet: msg.packet });
+      }
+    });
 
     function applyTeacherToolSync(toolId, multiCount) {
       const nextTool = ['infinite-board', 'multi-boards', 'whiteboard', 'cobrowser'].includes(toolId) ? toolId : 'infinite-board';
