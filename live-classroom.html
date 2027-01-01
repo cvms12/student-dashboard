@@ -371,7 +371,7 @@
       cbUrl.searchParams.set('role', role);
       cbUrl.searchParams.set('name', name);
       cbUrl.searchParams.set('autoJoin', '1');
-      cbUrl.searchParams.set('v', '20270101cb9');
+      cbUrl.searchParams.set('v', '20270101cb10');
 
       return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
     }
@@ -634,12 +634,18 @@
             if (state.activeTool === 'cobrowser' && state.cbFrameReady) {
               try {
                 const cbRes = await hub.getCoBrowserState();
-                if (cbRes.ok && cbRes.value?.packet && Number(cbRes.value.updatedAt || 0) > Number(state.lastCbCloudTs || 0)) {
+                if (cbRes.ok && cbRes.value) {
                   const cbFrame = document.getElementById('lcCoBrowserFrame');
-                  if (cbFrame && cbFrame.contentWindow) {
-                    state.lastCbCloudTs = Number(cbRes.value.updatedAt || Date.now());
+                  const pkts = Array.isArray(cbRes.value.packets) && cbRes.value.packets.length
+                    ? cbRes.value.packets
+                    : (cbRes.value.packet ? [{ ts: Number(cbRes.value.updatedAt || Date.now()), packet: cbRes.value.packet }] : []);
+                  const unseen = pkts.filter((p) => Number(p.ts || 0) > Number(state.lastCbCloudTs || 0));
+                  if (unseen.length && cbFrame && cbFrame.contentWindow) {
+                    state.lastCbCloudTs = Math.max(...unseen.map((p) => Number(p.ts || 0)));
                     cbFrame.contentWindow.postMessage({ type: 'LC_RTC_STATUS', connected: true }, '*');
-                    cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: cbRes.value.packet }, '*');
+                    unseen.forEach((p) => {
+                      if (p.packet) cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: p.packet }, '*');
+                    });
                   }
                 }
               } catch {}
@@ -772,11 +778,19 @@
       } else if (msg.type === 'CB_SYNC_OUT' && msg.packet) {
         sendRtcData({ type: 'CB_SYNC', packet: msg.packet });
         if (state.isTeacher && state.selectedStudentId && ['SYNC_STATE', 'NAVIGATE', 'MODE', 'REMOTE_CONTROL_TOGGLE', 'COPLAY', 'INNER_EVENT'].includes(msg.packet.type)) {
-          const saveNow = () => hub.teacherSaveCoBrowser(state.selectedStudentId, { packet: msg.packet, updatedAt: Date.now() }).catch(() => {});
-          if (msg.packet.type === 'INNER_EVENT' && msg.packet.ev?.kind !== 'click') {
+          const ts = Date.now();
+          state.cbCloudQueue = state.cbCloudQueue || [];
+          const lastTs = state.cbCloudQueue.length ? state.cbCloudQueue[state.cbCloudQueue.length - 1].ts : 0;
+          const pktTs = ts > lastTs ? ts : lastTs + 1;
+          state.cbCloudQueue.push({ ts: pktTs, packet: msg.packet });
+          if (state.cbCloudQueue.length > 20) state.cbCloudQueue = state.cbCloudQueue.slice(-20);
+          const saveNow = () => hub.teacherSaveCoBrowser(state.selectedStudentId, { packet: msg.packet, packets: state.cbCloudQueue, updatedAt: pktTs }).catch(() => {});
+          const isScrollEv = msg.packet.type === 'INNER_EVENT' && ['scroll', 'el_scroll'].includes(msg.packet.ev?.kind);
+          if (isScrollEv) {
             clearTimeout(state._cbCloudScrollTimer);
             state._cbCloudScrollTimer = setTimeout(saveNow, 120);
           } else {
+            clearTimeout(state._cbCloudScrollTimer);
             saveNow();
           }
         }
