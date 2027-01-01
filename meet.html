@@ -513,7 +513,7 @@
     let bc = null, peer = null, dataConn = null, mediaCall = null, remoteStream = null;
     let callTimerInterval = null, reconnectTimer = null, statsTimer = null, attendanceTimer = null, hostKeepAliveTimer = null;
     let knockTimer = null, pendingKnockPeer = null;
-    const hostPeerId = `mpmeet-v1-${state.room}-host`;
+    let hostPeerId = params.get('hostPeerId') || `mpmeet-v1-${state.room}-host`;
 
     // Teacher-only 720p recording state
     let rootRecDirHandle = null;
@@ -1101,11 +1101,20 @@
       } catch {}
       if (typeof Peer === 'undefined') { setCallConn('waiting', 'Real-time library unavailable'); return; }
 
-      const myId = state.role === 'teacher' ? hostPeerId : `mpmeet-v1-${state.room}-${state.uid}`;
+      const myId = state.role === 'teacher'
+        ? `mpmeet-v1-${state.room}-t-${Math.random().toString(36).slice(2, 7)}`
+        : `mpmeet-v1-${state.room}-s-${Math.random().toString(36).slice(2, 7)}`;
+      if (state.role === 'teacher') hostPeerId = myId;
+      setCallConn('waiting', 'Connecting signaling…');
       peer = new Peer(myId, { config: { iceServers: getIceServers() } });
 
-      peer.on('open', () => {
-        if (state.role !== 'teacher') {
+      peer.on('open', (openedId) => {
+        if (state.role === 'teacher') {
+          hostPeerId = openedId;
+          setCallConn('waiting', 'Ready • Waiting for student…');
+          emitParent('MEET_SESSION_STATUS', { status: 'live', hostName: state.name, hostPeerId: openedId, updatedAt: Date.now() });
+        } else {
+          setCallConn('waiting', 'Connecting to teacher…');
           connectToTeacherHost();
           scheduleRetry();
         }
@@ -1714,6 +1723,17 @@
       if (state.inCall && state.role === 'teacher') emitParent('MEET_SESSION_STATUS', { status: 'ended', updatedAt: Date.now() });
       stopSignaling(); stopBgLoop();
       if (rawCamStream) rawCamStream.getTracks().forEach((t) => t.stop());
+    });
+
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (msg && msg.type === 'MEET_HOST_PEER_UPDATE' && msg.hostPeerId && state.role !== 'teacher') {
+        if (hostPeerId !== msg.hostPeerId) {
+          hostPeerId = msg.hostPeerId;
+          if (dataConn) { try { dataConn.close(); } catch {} dataConn = null; }
+          connectToTeacherHost();
+        }
+      }
     });
 
     // Boot

@@ -189,6 +189,7 @@
       selectedStudentId: '',
       waitingToEnter: false,
       sessionOn: false,
+      hostPeerId: '',
       activeTool: 'infinite-board',
       multiCount: 2,
       pollTimer: null
@@ -256,7 +257,8 @@
       meetUrl.searchParams.set('uid', uid);
       meetUrl.searchParams.set('direct', '1');
       meetUrl.searchParams.set('autoJoin', '1');
-      meetUrl.searchParams.set('v', '20261231lc4');
+      if (state.hostPeerId) meetUrl.searchParams.set('hostPeerId', state.hostPeerId);
+      meetUrl.searchParams.set('v', '20261231lc5');
 
       return { targetSid, infRoom, wbRoom, cbRoom, meetRoom, roomLabel, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString(), meetUrl: meetUrl.toString() };
     }
@@ -370,6 +372,13 @@
         const ses = res.value || null;
         const teacherLive = Boolean(ses && ses.status === 'live');
         const teacherEnded = Boolean(ses && ses.status === 'ended');
+        if (ses && ses.hostPeerId && ses.hostPeerId !== state.hostPeerId) {
+          state.hostPeerId = ses.hostPeerId;
+          const mf = document.getElementById('lcMeetFrame');
+          if (mf && mf.contentWindow && state.sessionOn) {
+            mf.contentWindow.postMessage({ type: 'MEET_HOST_PEER_UPDATE', hostPeerId: state.hostPeerId }, location.origin);
+          }
+        }
 
         if (state.sessionOn) {
           // Stay ON unless Teacher explicitly ended the session (or student clicked Leave)
@@ -491,13 +500,20 @@
         document.querySelector('[data-lc-tool="whiteboard"]')?.click();
       } else if (msg.type === 'MEET_ATTENDANCE_TICK' && !state.isTeacher) {
         try { await hub.meetHeartbeat(msg.deltaSec || 30); } catch {}
-      } else if (msg.type === 'MEET_SESSION_STATUS' && msg.status === 'ended') {
-        if (state.isTeacher && state.selectedStudentId) {
+      } else if (msg.type === 'MEET_SESSION_STATUS') {
+        if (msg.status === 'live' && state.isTeacher && state.selectedStudentId && msg.hostPeerId) {
+          state.hostPeerId = msg.hostPeerId;
           try {
-            await hub.teacherSaveMeet(state.selectedStudentId, { status: 'ended', hostName: state.user?.fullName || 'Teacher', updatedAt: Date.now() });
+            await hub.teacherSaveMeet(state.selectedStudentId, { status: 'live', hostName: state.user?.fullName || 'Teacher', hostPeerId: msg.hostPeerId, updatedAt: Date.now() });
           } catch {}
+        } else if (msg.status === 'ended') {
+          if (state.isTeacher && state.selectedStudentId) {
+            try {
+              await hub.teacherSaveMeet(state.selectedStudentId, { status: 'ended', hostName: state.user?.fullName || 'Teacher', updatedAt: Date.now() });
+            } catch {}
+          }
+          exitToLobby('Session ended.');
         }
-        exitToLobby('Session ended.');
       }
     });
 
