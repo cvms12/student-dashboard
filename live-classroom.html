@@ -129,13 +129,10 @@
       <!-- LEFT SMALL PANEL: Video/Audio, Students & Tools -->
       <aside class="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-2.5 bg-slate-900/95 border border-slate-800/90 rounded-2xl p-2.5 overflow-y-auto studio-scroll">
 
-        <!-- Video / Audio Connection Status Pill -->
-        <div class="px-2.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span id="rtcStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
-            <span id="rtcStatusText" class="text-[11px] font-bold text-slate-200 truncate">Connecting Audio/Video…</span>
-          </div>
-          <button id="btnReconnectRtc" type="button" title="Reconnect Audio & Video" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition shrink-0">↻ Sync</button>
+        <!-- Video / Audio Connection Status Pill (Green = Connected, Red = Issue, Auto-Synced) -->
+        <div class="px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center gap-2">
+          <span id="rtcStatusDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
+          <span id="rtcStatusText" class="text-[11px] font-bold text-slate-200 truncate">Connection Issue</span>
         </div>
 
         <!-- Remote & Local Video Tiles -->
@@ -340,16 +337,17 @@
       return { targetSid, infRoom, wbRoom, cbRoom, roomLabel, name, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString() };
     }
 
-    function setRtcStatus(kind, text) {
+    function setRtcStatus(kind) {
       const dot = document.getElementById('rtcStatusDot');
       const label = document.getElementById('rtcStatusText');
-      label.textContent = text;
       if (kind === 'live') {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-      } else if (kind === 'error') {
-        dot.className = 'w-2 h-2 rounded-full bg-rose-400 shrink-0';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+        label.textContent = 'Connected';
+        label.className = 'text-[11px] font-bold text-emerald-300 truncate';
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0';
+        label.textContent = 'Connection Issue';
+        label.className = 'text-[11px] font-bold text-rose-300 truncate';
       }
     }
 
@@ -503,7 +501,12 @@
           const hasVid = Boolean(rv.srcObject && rv.srcObject.getVideoTracks().some((t) => t.readyState === 'live'));
           syncRemoteConnectedUI(state.remoteName, hasVid);
         } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
-          setRtcStatus('waiting', 'Reconnecting WebRTC…');
+          setRtcStatus('error');
+          setTimeout(() => {
+            if (state.sessionOn && state.pc === pc && (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected')) {
+              startNativeWebRTC();
+            }
+          }, 3000);
         }
       };
 
@@ -769,11 +772,6 @@
       const wrap = document.getElementById('lcWorkspaceWrap');
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
-    });
-
-    document.getElementById('btnReconnectRtc').addEventListener('click', () => {
-      startNativeWebRTC();
-      showToast('Refreshing Audio/Video connection…');
     });
 
     document.getElementById('btnToggleMic').addEventListener('click', async () => {
