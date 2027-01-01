@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Infinite Class Board — Real-Time Collaborative Whiteboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #faf9f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    .handwriting {
+      font-family: 'Patrick Hand', cursive, sans-serif;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.6);
+    }
+
+    /* Smooth floating UI shadow */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.85);
+      box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Sticky note texture & lift */
+    .sticky-note {
+      box-shadow: 0 10px 20px -5px rgba(15, 23, 42, 0.12), 0 3px 6px -2px rgba(15, 23, 42, 0.06);
+      transition: transform 0.15s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.15s ease;
+    }
+    .sticky-note:hover {
+      box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.16), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    .board-image-card {
+      box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.14), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
+      transition: box-shadow 0.15s ease;
+    }
+    .board-image-card:hover {
+      box-shadow: 0 16px 32px -6px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* When drawing or erasing, allow pointer events to pass cleanly through cards so ink works over images */
+    .mode-drawing .board-item,
+    .mode-erasing .board-item {
+      pointer-events: none !important;
+    }
+
+    /* Cursor smooth interpolation */
+    .remote-cursor {
+      transition: transform 0.06s linear;
+      pointer-events: none;
+    }
+
+    /* Canvas cursor modes */
+    .cursor-select { cursor: default; }
+    .cursor-pen { cursor: crosshair; }
+    .cursor-eraser { cursor: cell; }
+    .cursor-pan { cursor: grab; }
+    .cursor-pan:active { cursor: grabbing; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- ======================================================================== -->
+  <!-- TEACHER & STUDENT LOGIN + CLASSROOM LOBBY OVERLAY                        -->
+  <!-- ======================================================================== -->
+  <div id="authLobbyOverlay" class="fixed inset-0 z-50 flex items-center justify-center bg-[#faf9f5]/95 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden my-auto">
+
+      <!-- Left Welcome & Features Panel -->
+      <div class="lg:col-span-5 bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 text-white p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+        <div class="relative z-10">
+          <div class="inline-flex items-center gap-2.5 bg-white/15 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-white/20 mb-6">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-semibold tracking-wide uppercase">Live WebRTC + Cloud Classroom</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight mb-3">Infinite Class Board</h1>
+          <p class="text-blue-100 text-sm leading-relaxed mb-6">
+            An infinite vertical scrolling canvas where teachers and students sign in, share a simple 6-character Room Code, paste pictures, and draw together in real time.
+          </p>
+
+          <ul class="space-y-3 text-xs sm:text-sm text-blue-50">
+            <li class="flex items-center gap-2.5">
+              <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">✓</span>
+              <span>One-click Room Code join (no manual tokens)</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">✓</span>
+              <span>Draw &amp; erase ink directly over pasted images</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">✓</span>
+              <span>Live peer cursors, audio/video &amp; PDF export</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="relative z-10 pt-8 mt-6 border-t border-white/15 flex items-center justify-between text-xs text-blue-200">
+          <span id="authSystemStatus">Initializing Classroom Auth...</span>
+          <span class="font-mono">v2.0 RTC</span>
+        </div>
+      </div>
+
+      <!-- Right Authentication & Classroom Selection Panel -->
+      <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
+        <!-- Step 1: Role & Account Identity -->
+        <div id="loginStepIdentity" class="space-y-5">
+          <div>
+            <h2 class="text-xl font-bold text-slate-800">Sign in to Your Classroom</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">Select your role to host a board or join a live session.</p>
+          </div>
+
+          <!-- Role Selector Cards -->
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" id="roleCardTeacher" class="role-select-card p-3.5 rounded-2xl border-2 border-blue-600 bg-blue-50/70 text-left transition-all">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-sm">T</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-600 role-dot"></span>
+              </div>
+              <div class="font-bold text-slate-800 text-sm">I am a Teacher</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Create a room, share code &amp; manage board</div>
+            </button>
+
+            <button type="button" id="roleCardStudent" class="role-select-card p-3.5 rounded-2xl border-2 border-slate-200 hover:border-slate-300 bg-white text-left transition-all">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="w-8 h-8 rounded-xl bg-orange-500 text-white flex items-center justify-center font-bold text-sm">S</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-200 role-dot"></span>
+              </div>
+              <div class="font-bold text-slate-800 text-sm">I am a Student</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Enter room code to collaborate live</div>
+            </button>
+          </div>
+
+          <!-- Name & Optional Email Input -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Display Name *</label>
+              <input id="loginNameInput" type="text" placeholder="e.g. Mr. Davis or Avery" value="Mr. Davis" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">School Email (Optional)</label>
+              <input id="loginEmailInput" type="email" placeholder="name@school.edu" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            </div>
+          </div>
+
+          <!-- Teacher Room Creation vs Student Room Join -->
+          <div id="teacherRoomSetup" class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700">Your Classroom Room Code</span>
+              <button type="button" id="btnRegenerateCode" class="text-xs font-semibold text-blue-600 hover:underline">New Code</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="teacherRoomCodeInput" type="text" maxlength="16" class="flex-1 px-3.5 py-2 font-mono font-bold text-base tracking-widest uppercase bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-blue-500" />
+              <input id="teacherClassTitleInput" type="text" placeholder="Subject / Lesson Title" value="Solar System &amp; Physics" class="flex-[1.4] px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div id="studentRoomSetup" class="hidden p-4 rounded-2xl bg-orange-50/60 border border-orange-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-slate-700">Enter Teacher's Room Code</label>
+              <span class="text-[11px] text-slate-500">Ask your teacher for the code</span>
+            </div>
+            <input id="studentRoomCodeInput" type="text" maxlength="16" placeholder="e.g. MATH24" class="w-full px-3.5 py-2.5 font-mono font-bold text-base tracking-widest uppercase bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-orange-500" />
+
+            <div id="activeRoomsSection" class="pt-1">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase mb-1.5">Or Click an Active Live Class:</div>
+              <div id="activeRoomsList" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                <span class="text-xs text-slate-400 italic">Scanning for active classrooms...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="space-y-2.5 pt-1">
+            <button type="button" id="btnEnterClassroom" class="w-full py-3 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2">
+              <span id="btnEnterClassroomText">Launch Classroom &amp; Connect</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button type="button" id="btnGoogleSignIn" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-xs transition-colors flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                  <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                </svg>
+                <span>Sign in with Google</span>
+              </button>
+              <button type="button" id="btnGuestDemoMode" class="py-2 px-3.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium text-xs transition-colors">
+                Continue as Guest / Demo
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Viewport Container -->
+  <div id="viewport" class="relative w-full h-full overflow-hidden bg-[#faf9f5] cursor-pen mode-drawing">
+
+    <!-- Background Grid Canvas -->
+    <canvas id="gridCanvas" class="absolute inset-0 w-full h-full block pointer-events-none z-0"></canvas>
+
+    <!-- World Layer for DOM Elements (Sticky Notes, Pasted Images) -->
+    <div id="worldLayer" class="absolute top-0 left-0 w-full h-full origin-top-left pointer-events-none z-10">
+      <div id="itemsContainer" class="relative w-full h-full"></div>
+    </div>
+
+    <!-- Foreground Ink Strokes Canvas (Renders ABOVE images so pen & eraser work directly over pictures!) -->
+    <canvas id="strokeCanvas" class="absolute inset-0 w-full h-full block pointer-events-none z-20"></canvas>
+
+    <!-- Live Remote Cursors Layer (Topmost above ink and images) -->
+    <div id="cursorsWorldLayer" class="absolute top-0 left-0 w-full h-full origin-top-left pointer-events-none z-30">
+      <div id="cursorsContainer" class="relative w-full h-full"></div>
+    </div>
+
+    <!-- Top-Left Header Bar -->
+    <header class="fixed top-3 left-3 z-40 flex flex-wrap items-center gap-2 max-w-[calc(100vw-1.5rem)]">
+      <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2 sm:gap-2.5">
+        <button id="btnBoardMenu" title="Board Options & PDF Export" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+
+        <div class="flex items-center gap-2 pr-1">
+          <span class="font-semibold text-slate-800 text-xs sm:text-sm tracking-tight">Infinite Board</span>
+          <span class="hidden md:inline-block h-4 w-[1px] bg-slate-200"></span>
+
+          <button id="btnCopyRoomCode" title="Click to copy Room Code" class="flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-mono font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 transition-all">
+            <span>ROOM:</span>
+            <span id="headerRoomCode">SOLAR1</span>
+          </button>
+
+          <button id="btnOpenConnect" class="flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium bg-slate-100 hover:bg-slate-200/80 text-slate-700 transition-all">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="statusText">Live</span>
+          </button>
+        </div>
+
+        <button id="btnAddImage" class="flex items-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs px-2.5 py-1.5 rounded-xl transition-colors border border-blue-200/60">
+          <span class="hidden sm:inline">Add Image</span>
+          <span class="sm:hidden">Image</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+        <input type="file" id="imageFileInput" accept="image/*" class="hidden" />
+
+        <button id="btnToggleBoardLock" title="Teacher Control: Lock or Unlock Student Editing" class="hidden p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">
+          <svg id="iconBoardUnlocked" class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+          </svg>
+          <svg id="iconBoardLocked" class="w-4 h-4 text-rose-600 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Top-Right Live Participants & WebRTC Video/Audio Pod -->
+    <div id="topRightPod" class="fixed top-3 right-3 z-40 flex items-center gap-2">
+      <div class="hidden xl:flex glass-panel rounded-2xl px-3 py-1.5 items-center gap-2">
+        <div class="text-right">
+          <div id="headerUserName" class="text-xs font-bold text-slate-800 leading-tight">Mr. Davis</div>
+          <div id="headerUserRole" class="text-[10px] font-semibold text-blue-600 uppercase tracking-wider">Teacher</div>
+        </div>
+        <button id="btnSwitchRoom" title="Switch Classroom or Sign Out" class="p-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-1 flex items-center gap-1.5 shadow-sm">
+        <div class="relative w-10 h-10 rounded-xl overflow-hidden bg-slate-200 flex items-center justify-center border border-slate-300/60">
+          <video id="localVideo" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+          <div id="localAvatarFallback" class="w-full h-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex flex-col items-center justify-center">
+            <span id="localInitials" class="font-bold text-xs">MD</span>
+          </div>
+          <div class="absolute bottom-0.5 left-0.5 right-0.5 bg-black/55 rounded px-0.5 flex items-center justify-center">
+            <span id="localRoleBadge" class="text-[8px] font-medium text-white truncate">Teacher</span>
+          </div>
+        </div>
+
+        <div id="remotePeerCard" class="relative w-10 h-10 rounded-xl overflow-hidden bg-slate-100 flex items-center justify-center border border-dashed border-slate-300 cursor-pointer hover:border-blue-400 transition-colors" title="View Classroom Roster">
+          <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+          <div id="remoteAvatarFallback" class="w-full h-full flex flex-col items-center justify-center text-slate-400 text-center">
+            <span id="rosterCountBadge" class="text-[8px] font-semibold leading-tight">1 Live</span>
+          </div>
+          <div id="remoteStatusPill" class="hidden absolute bottom-0.5 left-0.5 right-0.5 bg-black/55 rounded px-0.5 flex items-center justify-center">
+            <span id="remoteNameBadge" class="text-[8px] font-medium text-white truncate">Peer</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-0.5 pr-0.5">
+          <button id="btnToggleCam" title="Toggle Camera Stream (WebRTC)" class="p-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </button>
+          <button id="btnToggleMic" title="Toggle Microphone Audio (WebRTC)" class="p-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left Floating Vertical Toolbar -->
+    <aside class="fixed left-3 top-1/2 -translate-y-1/2 z-50 flex items-center gap-2">
+      <div class="glass-panel rounded-2xl p-1.5 flex flex-col items-center gap-1">
+        <button data-tool="select" title="Select & Move Items (V)" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" />
+          </svg>
+        </button>
+        <button data-tool="pen" title="Smooth Pen Tool (P)" class="tool-btn active bg-blue-50 text-blue-600 p-2 rounded-xl transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+        </button>
+        <button id="btnAddSticky" title="Add Sticky Note (S)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </button>
+        <button id="btnToolbarImage" title="Insert or Paste Picture (Ctrl+V)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </button>
+        <button data-tool="eraser" title="Eraser Tool — Drag to Erase Ink (E)" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 11.5l5.5 5.5" />
+          </svg>
+        </button>
+        <div class="w-5 h-[1px] bg-slate-200 my-0.5"></div>
+        <button data-tool="pan" title="Pan & Scroll Canvas (Space + Drag or Wheel)" class="tool-btn p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+          </svg>
+        </button>
+        <button id="btnToolbarClear" title="Clear Entire Board" class="p-2 rounded-xl text-rose-500 hover:bg-rose-50 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Color & Stroke Width Sub-Palette -->
+      <div id="penPalette" class="glass-panel rounded-2xl p-1.5 flex flex-col items-center gap-1.5">
+        <button data-color="#1e293b" title="Charcoal Ink" class="color-swatch w-5 h-5 rounded-full bg-slate-800 ring-2 ring-offset-2 ring-blue-500 transition-transform scale-105"></button>
+        <button data-color="#2563eb" title="Royal Blue" class="color-swatch w-5 h-5 rounded-full bg-blue-600 hover:scale-110 transition-transform"></button>
+        <button data-color="#e11d48" title="Crimson Red" class="color-swatch w-5 h-5 rounded-full bg-rose-600 hover:scale-110 transition-transform"></button>
+        <button data-color="#059669" title="Emerald Green" class="color-swatch w-5 h-5 rounded-full bg-emerald-600 hover:scale-110 transition-transform"></button>
+        <button data-color="#d97706" title="Amber Highlighter" class="color-swatch w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform"></button>
+        <div class="w-4 h-[1px] bg-slate-200 my-0.5"></div>
+        <button data-size="3" title="Fine Pen" class="size-swatch w-5 h-5 rounded-lg flex items-center justify-center bg-slate-100 text-slate-700">
+          <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+        </button>
+        <button data-size="6" title="Medium Marker" class="size-swatch w-5 h-5 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-700">
+          <span class="w-2.5 h-2.5 rounded-full bg-current"></span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Bottom-Right Vertical Scroll Depth Indicator & Navigation Pill -->
+    <div class="fixed bottom-3 right-3 z-40 flex items-center gap-2">
+      <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-2.5 text-xs font-medium text-slate-600">
+        <span id="scrollDepthLabel">Y: 0 px</span>
+        <span class="h-3.5 w-[1px] bg-slate-200"></span>
+        <button id="btnScrollTop" class="hover:text-blue-600 transition-colors" title="Return to Top of Board">Top</button>
+        <span class="h-3.5 w-[1px] bg-slate-200"></span>
+        <button id="btnScrollDown" class="hover:text-blue-600 transition-colors" title="Scroll Down Infinite Board">+ Page Down</button>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Tip Toast -->
+    <div id="pasteHintPill" class="fixed bottom-3 left-3 z-40 hidden sm:flex items-center gap-2 glass-panel rounded-2xl px-3 py-1.5 text-[11px] text-slate-600">
+      <span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded-md font-mono text-[10px] text-slate-700">Ctrl+V</span>
+      <span>Paste image onto board • Wheel scrolls vertically</span>
+    </div>
+
+    <!-- Custom Non-Blocking Notification Toast -->
+    <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+      <div class="bg-slate-900/90 backdrop-blur-md text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="toastMessage">Connected to peer!</span>
+      </div>
+    </div>
+
+    <!-- Classroom Roster & Automatic WebRTC Status Modal -->
+    <div id="webrtcModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/35 backdrop-blur-xs p-4">
+      <div class="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-lg overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs">LIVE</div>
+            <div>
+              <h2 class="font-bold text-slate-800 text-base">Classroom Roster &amp; WebRTC Link</h2>
+              <p class="text-xs text-slate-500">Automatic cloud signaling + peer-to-peer media</p>
+            </div>
+          </div>
+          <button id="btnCloseModal" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+          <div class="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200/80 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] font-semibold text-indigo-600 uppercase tracking-wider">Share Room Code with Students</div>
+              <div id="modalRoomCodeDisplay" class="font-mono font-bold text-2xl text-slate-900 tracking-widest mt-0.5">SOLAR1</div>
+            </div>
+            <button id="btnModalCopyCode" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition-colors shadow-xs">
+              Copy Invite Code
+            </button>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Connected Participants</span>
+              <span id="webrtcConnectionBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Auto-Signaling Ready</span>
+            </div>
+            <div id="rosterListContainer" class="space-y-2 max-h-48 overflow-y-auto border border-slate-100 rounded-2xl p-2.5 bg-slate-50/50"></div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <span class="text-xs text-slate-500">Signed in as <strong id="modalSignedInUser">Mr. Davis</strong></span>
+            <button id="btnModalLeaveRoom" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs transition-colors">
+              Leave Room / Switch Account
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Board Menu Drawer Modal -->
+    <div id="menuModal" class="fixed inset-0 z-50 hidden items-start justify-start bg-slate-900/20 backdrop-blur-xs p-4">
+      <div class="glass-panel rounded-2xl p-4 w-72 mt-12 space-y-2 shadow-xl">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-200/70">
+          <span class="font-bold text-sm text-slate-800">Board Controls &amp; Export</span>
+          <button id="btnCloseMenu" class="text-slate-400 hover:text-slate-600 p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="pt-1 pb-2 border-b border-slate-100">
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Lesson Title (for PDF Header)</label>
+          <input id="inputLessonTitle" type="text" value="Infinite Class Board — Lesson Notes" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <button id="btnDownloadPDF" class="w-full text-left px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-blue-700 bg-blue-50/80 hover:bg-blue-100 transition-colors flex items-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>Download Board as PDF</span>
+        </button>
+
+        <button id="btnLoadDemoLesson" class="w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+          </svg>
+          <span>Load Sample Solar System Lesson</span>
+        </button>
+
+        <button id="btnClearBoard" class="w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors flex items-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Clear Entire Board</span>
+        </button>
+
+        <button id="btnMenuSignOut" class="w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors flex items-center gap-2.5 border-t border-slate-100 mt-1 pt-2.5">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+          <span>Switch Room / Sign Out</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      GoogleAuthProvider,
+      signInWithPopup,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      addDoc,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramAutoJoin = urlParams.get('autoJoin') === '1';
+    const paramRoom = (urlParams.get('room') || '').trim().toUpperCase();
+    const paramTitle = (urlParams.get('title') || '').trim();
+    const paramRole = (urlParams.get('role') || '').toLowerCase() === 'teacher' ? 'Teacher' : ((urlParams.get('role') || '').toLowerCase() === 'student' ? 'Student' : '');
+    const paramName = (urlParams.get('name') || '').trim();
+    const paramUid = (urlParams.get('uid') || '').trim();
+    const paramEmbed = urlParams.get('embed') === '1';
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'infinite-class-board';
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let firebaseReady = false;
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+        firebaseReady = true;
+      }
+    } catch (err) {
+      console.warn('Firebase config unavailable, running in local/demo mode:', err);
+    }
+
+    const state = {
+      camera: { x: 0, y: 0, targetY: 0, targetX: 0 },
+      tool: 'pen',
+      color: '#1e293b',
+      size: 3,
+      isSpacePanning: false,
+
+      user: {
+        id: paramUid || ('user_' + Math.random().toString(36).slice(2, 8)),
+        uid: paramUid || null,
+        name: paramName || 'Mr. Davis',
+        email: '',
+        role: paramRole || 'Teacher',
+        cursorColor: (paramRole || 'Teacher') === 'Teacher' ? '#2563eb' : '#ea580c'
+      },
+
+      room: {
+        code: paramRoom || 'SOLAR1',
+        title: paramTitle || 'MathiPie Live Classroom',
+        locked: false,
+        active: false
+      },
+
+      strokes: [],
+      items: [],
+      currentStroke: null,
+
+      isDrawing: false,
+      isPanning: false,
+      panStart: { x: 0, y: 0, camX: 0, camY: 0 },
+      eraserPos: null,
+
+      peers: {},
+      unsubscribers: [],
+      webrtc: {
+        pc: null,
+        dc: null,
+        localStream: null,
+        connected: false,
+        processedCandidates: new Set()
+      }
+    };
+
+    const viewport = document.getElementById('viewport');
+    const gridCanvas = document.getElementById('gridCanvas');
+    const gridCtx = gridCanvas.getContext('2d', { alpha: false });
+    const strokeCanvas = document.getElementById('strokeCanvas');
+    const strokeCtx = strokeCanvas.getContext('2d', { alpha: true });
+    const worldLayer = document.getElementById('worldLayer');
+    const cursorsWorldLayer = document.getElementById('cursorsWorldLayer');
+    const itemsContainer = document.getElementById('itemsContainer');
+    const cursorsContainer = document.getElementById('cursorsContainer');
+    const scrollDepthLabel = document.getElementById('scrollDepthLabel');
+
+    let localChannel = new BroadcastChannel('infinite_class_board_default');
+
+    if (paramEmbed) {
+      const pod = document.getElementById('topRightPod');
+      if (pod) pod.classList.add('hidden');
+    }
+
+    function generateRoomCode() {
+      const prefixes = ['MATH', 'PHYS', 'BIO', 'CHEM', 'ART', 'HIST', 'CODE', 'STEM'];
+      const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const num = Math.floor(10 + Math.random() * 89);
+      return `${prefix}${num}`;
+    }
+
+    document.getElementById('teacherRoomCodeInput').value = paramRoom || generateRoomCode();
+    document.getElementById('btnRegenerateCode').addEventListener('click', () => {
+      document.getElementById('teacherRoomCodeInput').value = generateRoomCode();
+    });
+
+    const roleCardTeacher = document.getElementById('roleCardTeacher');
+    const roleCardStudent = document.getElementById('roleCardStudent');
+    const teacherRoomSetup = document.getElementById('teacherRoomSetup');
+    const studentRoomSetup = document.getElementById('studentRoomSetup');
+
+    function selectLoginRole(role) {
+      state.user.role = role;
+      state.user.cursorColor = role === 'Teacher' ? '#2563eb' : '#ea580c';
+
+      if (role === 'Teacher') {
+        roleCardTeacher.className = 'role-select-card p-3.5 rounded-2xl border-2 border-blue-600 bg-blue-50/70 text-left transition-all';
+        roleCardTeacher.querySelector('.role-dot').className = 'w-2.5 h-2.5 rounded-full bg-blue-600 role-dot';
+        roleCardStudent.className = 'role-select-card p-3.5 rounded-2xl border-2 border-slate-200 hover:border-slate-300 bg-white text-left transition-all';
+        roleCardStudent.querySelector('.role-dot').className = 'w-2.5 h-2.5 rounded-full bg-slate-200 role-dot';
+        teacherRoomSetup.classList.remove('hidden');
+        studentRoomSetup.classList.add('hidden');
+        document.getElementById('btnEnterClassroomText').textContent = 'Create & Host Classroom';
+      } else {
+        roleCardStudent.className = 'role-select-card p-3.5 rounded-2xl border-2 border-orange-500 bg-orange-50/70 text-left transition-all';
+        roleCardStudent.querySelector('.role-dot').className = 'w-2.5 h-2.5 rounded-full bg-orange-500 role-dot';
+        roleCardTeacher.className = 'role-select-card p-3.5 rounded-2xl border-2 border-slate-200 hover:border-slate-300 bg-white text-left transition-all';
+        roleCardTeacher.querySelector('.role-dot').className = 'w-2.5 h-2.5 rounded-full bg-slate-200 role-dot';
+        studentRoomSetup.classList.remove('hidden');
+        teacherRoomSetup.classList.add('hidden');
+        document.getElementById('btnEnterClassroomText').textContent = 'Join Live Classroom';
+        if (document.getElementById('loginNameInput').value === 'Mr. Davis') {
+          document.getElementById('loginNameInput').value = 'Avery';
+        }
+      }
+    }
+
+    roleCardTeacher.addEventListener('click', () => selectLoginRole('Teacher'));
+    roleCardStudent.addEventListener('click', () => selectLoginRole('Student'));
+
+    async function initFirebaseAuth() {
+      const statusEl = document.getElementById('authSystemStatus');
+      if (!firebaseReady || !auth) {
+        statusEl.textContent = 'Offline / Local Multi-Tab Mode Ready';
+        return;
+      }
+
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.warn('Auth initialization fallback:', err);
+        statusEl.textContent = 'Guest Mode Ready';
+      }
+
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          state.user.uid = user.uid;
+          state.user.id = user.uid;
+          if (!paramName && user.displayName) {
+            document.getElementById('loginNameInput').value = user.displayName;
+          }
+          if (user.email) {
+            document.getElementById('loginEmailInput').value = user.email;
+          }
+          statusEl.textContent = 'Cloud Classroom Auth Ready';
+          listenForActiveRooms();
+        }
+      });
+    }
+
+    document.getElementById('btnGoogleSignIn').addEventListener('click', async () => {
+      if (!firebaseReady || !auth) {
+        showToast('Cloud sign-in unavailable in offline preview — using Guest Mode');
+        enterClassroom(true);
+        return;
+      }
+      try {
+        const provider = new GoogleAuthProvider();
+        const result = await signInWithPopup(auth, provider);
+        if (result.user) {
+          state.user.uid = result.user.uid;
+          state.user.id = result.user.uid;
+          document.getElementById('loginNameInput').value = result.user.displayName || 'Educator';
+          document.getElementById('loginEmailInput').value = result.user.email || '';
+          showToast(`Signed in as ${result.user.displayName}`);
+        }
+      } catch (err) {
+        showToast('Google popup blocked in iframe — continuing with your display name!');
+      }
+    });
+
+    function listenForActiveRooms() {
+      if (!firebaseReady || !db || !auth.currentUser) return;
+      const roomsCol = collection(db, 'artifacts', appId, 'public', 'data', 'classrooms');
+      const unsub = onSnapshot(
+        roomsCol,
+        (snapshot) => {
+          const listEl = document.getElementById('activeRoomsList');
+          const rooms = [];
+          snapshot.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d && d.code) rooms.push(d);
+          });
+
+          if (rooms.length === 0) {
+            listEl.innerHTML = '<span class="text-xs text-slate-400 italic">No active rooms yet — Teacher can create one now!</span>';
+            return;
+          }
+
+          listEl.innerHTML = '';
+          rooms.forEach((r) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-2.5 py-1 rounded-lg bg-white hover:bg-orange-100 border border-orange-200 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors';
+            btn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span class="font-mono font-bold text-orange-700">${escapeHtml(r.code)}</span><span class="truncate max-w-[110px] text-slate-500">${escapeHtml(r.title || 'Class')}</span>`;
+            btn.addEventListener('click', () => {
+              document.getElementById('studentRoomCodeInput').value = r.code;
+              enterClassroom(false);
+            });
+            listEl.appendChild(btn);
+          });
+        },
+        (err) => console.warn('Rooms snapshot error:', err)
+      );
+      state.unsubscribers.push(unsub);
+    }
+
+    async function enterClassroom(isGuestDemo = false) {
+      const nameVal = document.getElementById('loginNameInput').value.trim() || (state.user.role === 'Teacher' ? 'Teacher' : 'Student');
+      const emailVal = document.getElementById('loginEmailInput').value.trim();
+      state.user.name = nameVal;
+      state.user.email = emailVal;
+
+      let roomCode = '';
+      let lessonTitle = document.getElementById('teacherClassTitleInput').value.trim() || 'Infinite Class Board — Lesson Notes';
+
+      if (isGuestDemo) {
+        roomCode = 'DEMO01';
+      } else if (state.user.role === 'Teacher') {
+        roomCode = (document.getElementById('teacherRoomCodeInput').value.trim() || generateRoomCode()).toUpperCase();
+      } else {
+        roomCode = document.getElementById('studentRoomCodeInput').value.trim().toUpperCase();
+        if (!roomCode) {
+          showToast('Please enter a Room Code or click an active class!');
+          return;
+        }
+      }
+
+      state.room.code = roomCode;
+      state.room.title = lessonTitle;
+      state.room.active = true;
+
+      const initials = nameVal.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase() || 'U';
+      document.getElementById('localInitials').textContent = initials;
+      document.getElementById('localRoleBadge').textContent = state.user.role;
+      document.getElementById('headerUserName').textContent = nameVal;
+      document.getElementById('headerUserRole').textContent = state.user.role;
+      document.getElementById('headerUserRole').className = state.user.role === 'Teacher'
+        ? 'text-[10px] font-bold text-blue-600 uppercase tracking-wider'
+        : 'text-[10px] font-bold text-orange-600 uppercase tracking-wider';
+
+      document.getElementById('headerRoomCode').textContent = roomCode;
+      document.getElementById('modalRoomCodeDisplay').textContent = roomCode;
+      document.getElementById('modalSignedInUser').textContent = `${nameVal} (${state.user.role})`;
+      document.getElementById('inputLessonTitle').value = lessonTitle;
+
+      const lockBtn = document.getElementById('btnToggleBoardLock');
+      if (state.user.role === 'Teacher') {
+        lockBtn.classList.remove('hidden');
+      } else {
+        lockBtn.classList.add('hidden');
+      }
+
+      if (localChannel) localChannel.close();
+      localChannel = new BroadcastChannel(`infinite_class_board_${roomCode}`);
+      localChannel.onmessage = (e) => handleIncomingSync(e.data);
+
+      document.getElementById('authLobbyOverlay').classList.add('hidden');
+
+      state.strokes = [];
+      state.items = [];
+      itemsContainer.innerHTML = '';
+      cursorsContainer.innerHTML = '';
+      needsRender = true;
+
+      if (firebaseReady && db && auth.currentUser && !isGuestDemo) {
+        await connectToFirestoreRoom(roomCode, lessonTitle);
+      } else {
+        if (!paramAutoJoin) loadSampleLesson();
+        broadcastMessage({ type: 'full_sync_request' });
+        showToast(`Infinite Board Ready (${roomCode})`);
+      }
+    }
+
+    document.getElementById('btnEnterClassroom').addEventListener('click', () => enterClassroom(false));
+    document.getElementById('btnGuestDemoMode').addEventListener('click', () => enterClassroom(true));
+
+    function leaveClassroomAndShowLobby() {
+      state.room.active = false;
+      state.unsubscribers.forEach((u) => {
+        try { u(); } catch (_) {}
+      });
+      state.unsubscribers = [];
+
+      if (state.webrtc.pc) {
+        try { state.webrtc.pc.close(); } catch (_) {}
+        state.webrtc.pc = null;
+        state.webrtc.dc = null;
+        state.webrtc.connected = false;
+      }
+
+      document.getElementById('webrtcModal').classList.add('hidden');
+      document.getElementById('webrtcModal').classList.remove('flex');
+      document.getElementById('menuModal').classList.add('hidden');
+      document.getElementById('menuModal').classList.remove('flex');
+      document.getElementById('authLobbyOverlay').classList.remove('hidden');
+      if (firebaseReady) listenForActiveRooms();
+    }
+
+    document.getElementById('btnSwitchRoom').addEventListener('click', leaveClassroomAndShowLobby);
+    document.getElementById('btnModalLeaveRoom').addEventListener('click', leaveClassroomAndShowLobby);
+    document.getElementById('btnMenuSignOut').addEventListener('click', leaveClassroomAndShowLobby);
+
+    function copyRoomCodeToClipboard() {
+      const temp = document.createElement('input');
+      temp.value = state.room.code;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`Room Code "${state.room.code}" copied!`);
+    }
+
+    document.getElementById('btnCopyRoomCode').addEventListener('click', copyRoomCodeToClipboard);
+    document.getElementById('btnModalCopyCode').addEventListener('click', copyRoomCodeToClipboard);
+
+    async function connectToFirestoreRoom(roomCode, lessonTitle) {
+      if (!firebaseReady || !db || !auth.currentUser) return;
+      const userId = auth.currentUser.uid;
+      const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'classrooms', roomCode);
+
+      try {
+        const snap = await getDoc(roomDocRef);
+        if (!snap.exists()) {
+          await setDoc(roomDocRef, {
+            code: roomCode,
+            title: lessonTitle,
+            hostId: userId,
+            hostName: state.user.name,
+            locked: false,
+            updatedAt: Date.now()
+          });
+          if (state.user.role === 'Teacher' && !paramAutoJoin) {
+            loadSampleLesson();
+          }
+        } else {
+          const data = snap.data();
+          if (data.title) {
+            state.room.title = data.title;
+            document.getElementById('inputLessonTitle').value = data.title;
+          }
+        }
+
+        const memberDocRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_members`, userId);
+        await setDoc(memberDocRef, {
+          uid: userId,
+          name: state.user.name,
+          role: state.user.role,
+          color: state.user.cursorColor,
+          online: true,
+          lastSeen: Date.now()
+        });
+
+        const unsubRoom = onSnapshot(roomDocRef, (docSnap) => {
+          if (!docSnap.exists()) return;
+          const d = docSnap.data();
+          state.room.locked = Boolean(d.locked);
+          updateBoardLockUI();
+        });
+        state.unsubscribers.push(unsubRoom);
+
+        const membersCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_members`);
+        const unsubMembers = onSnapshot(membersCol, (snapshot) => {
+          const members = [];
+          snapshot.forEach((m) => members.push(m.data()));
+          renderClassroomRoster(members);
+        });
+        state.unsubscribers.push(unsubMembers);
+
+        const strokesCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_strokes`);
+        const unsubStrokes = onSnapshot(strokesCol, (snapshot) => {
+          const incomingIds = new Set();
+          snapshot.forEach((sDoc) => {
+            const sData = sDoc.data();
+            incomingIds.add(sData.id);
+            if (!state.strokes.some((existing) => existing.id === sData.id)) {
+              state.strokes.push(sData);
+            }
+          });
+          state.strokes = state.strokes.filter((s) => incomingIds.has(s.id));
+          needsRender = true;
+        });
+        state.unsubscribers.push(unsubStrokes);
+
+        const itemsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_items`);
+        const unsubItems = onSnapshot(itemsCol, (snapshot) => {
+          const incomingItemIds = new Set();
+          snapshot.forEach((iDoc) => {
+            const it = iDoc.data();
+            incomingItemIds.add(it.id);
+            const idx = state.items.findIndex((existing) => existing.id === it.id);
+            if (idx >= 0) state.items[idx] = it;
+            else state.items.push(it);
+            renderBoardItem(it);
+          });
+          state.items.forEach((existing) => {
+            if (!incomingItemIds.has(existing.id)) {
+              const el = document.getElementById(existing.id);
+              if (el) el.remove();
+            }
+          });
+          state.items = state.items.filter((existing) => incomingItemIds.has(existing.id));
+        });
+        state.unsubscribers.push(unsubItems);
+
+        setupAutoWebRTCSignaling(roomCode, userId);
+        showToast(`Connected to Live Room ${roomCode}`);
+      } catch (err) {
+        console.error('Error joining Firestore room:', err);
+        showToast('Joined in Local Sync Mode');
+      }
+    }
+
+    document.getElementById('btnToggleBoardLock').addEventListener('click', async () => {
+      if (state.user.role !== 'Teacher') return;
+      state.room.locked = !state.room.locked;
+      updateBoardLockUI();
+      showToast(state.room.locked ? 'Board locked — View-only for students' : 'Board unlocked — Students can collaborate');
+
+      if (firebaseReady && db && auth.currentUser) {
+        const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'classrooms', state.room.code);
+        await updateDoc(roomDocRef, { locked: state.room.locked });
+      }
+    });
+
+    function updateBoardLockUI() {
+      const unlockedIcon = document.getElementById('iconBoardUnlocked');
+      const lockedIcon = document.getElementById('iconBoardLocked');
+      if (state.room.locked) {
+        unlockedIcon.classList.add('hidden');
+        lockedIcon.classList.remove('hidden');
+      } else {
+        unlockedIcon.classList.remove('hidden');
+        lockedIcon.classList.add('hidden');
+      }
+    }
+
+    function canCurrentUserEdit() {
+      if (state.room.locked && state.user.role === 'Student') {
+        showToast('Teacher has temporarily locked editing on this board');
+        return false;
+      }
+      return true;
+    }
+
+    function renderClassroomRoster(members) {
+      const rosterContainer = document.getElementById('rosterListContainer');
+      const countBadge = document.getElementById('rosterCountBadge');
+      const statusText = document.getElementById('statusText');
+
+      countBadge.textContent = `${members.length} Online`;
+      statusText.textContent = `Room ${state.room.code} • ${members.length} Live`;
+
+      const otherPeer = members.find((m) => m.uid !== state.user.uid);
+      if (otherPeer) {
+        updatePeerConnectedUI(`${otherPeer.name} (${otherPeer.role})`);
+      }
+
+      rosterContainer.innerHTML = '';
+      members.forEach((m) => {
+        const isMe = m.uid === state.user.uid;
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200/70';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <div>
+              <div class="text-xs font-bold text-slate-800">${escapeHtml(m.name)} ${isMe ? '(You)' : ''}</div>
+              <div class="text-[10px] font-semibold ${m.role === 'Teacher' ? 'text-blue-600' : 'text-orange-600'} uppercase">${escapeHtml(m.role)}</div>
+            </div>
+          </div>
+          <span class="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Synced</span>
+        `;
+        rosterContainer.appendChild(row);
+      });
+    }
+
+    async function setupAutoWebRTCSignaling(roomCode, userId) {
+      if (!firebaseReady || !db || !auth.currentUser) return;
+
+      const offerDocRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_webrtc`, 'offer');
+      const answerDocRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_webrtc`, 'answer');
+      const candidatesCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_candidates`);
+
+      const pc = createPeerConnection();
+
+      pc.onicecandidate = async (event) => {
+        if (event.candidate) {
+          try {
+            await addDoc(candidatesCol, { senderId: userId, candidate: event.candidate.toJSON() });
+          } catch (_) {}
+        }
+      };
+
+      if (state.user.role === 'Teacher') {
+        const dc = pc.createDataChannel('whiteboard-sync', { ordered: true });
+        setupDataChannel(dc);
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await setDoc(offerDocRef, { sdp: offer.sdp, type: offer.type, hostId: userId, createdAt: Date.now() });
+
+        const unsubAnswer = onSnapshot(answerDocRef, async (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          if (data && data.sdp && !pc.currentRemoteDescription) {
+            await pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
+          }
+        });
+        state.unsubscribers.push(unsubAnswer);
+      } else {
+        const unsubOffer = onSnapshot(offerDocRef, async (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          if (data && data.sdp && !pc.currentRemoteDescription) {
+            await pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await setDoc(answerDocRef, { sdp: answer.sdp, type: answer.type, studentId: userId, createdAt: Date.now() });
+          }
+        });
+        state.unsubscribers.push(unsubOffer);
+      }
+
+      const unsubCandidates = onSnapshot(candidatesCol, (snapshot) => {
+        snapshot.forEach(async (cDoc) => {
+          if (state.webrtc.processedCandidates.has(cDoc.id)) return;
+          const cData = cDoc.data();
+          if (cData && cData.senderId !== userId && cData.candidate && pc.remoteDescription) {
+            state.webrtc.processedCandidates.add(cDoc.id);
+            try { await pc.addIceCandidate(new RTCIceCandidate(cData.candidate)); } catch (_) {}
+          }
+        });
+      });
+      state.unsubscribers.push(unsubCandidates);
+    }
+
+    async function persistStrokeAdd(stroke) {
+      broadcastMessage({ type: 'stroke_add', stroke });
+      if (firebaseReady && db && auth.currentUser && state.room.active && state.room.code !== 'DEMO01') {
+        try {
+          const strokeDoc = doc(db, 'artifacts', appId, 'public', 'data', `room_${state.room.code}_strokes`, stroke.id);
+          await setDoc(strokeDoc, stroke);
+        } catch (_) {}
+      }
+    }
+
+    async function persistStrokeRemove(ids) {
+      broadcastMessage({ type: 'stroke_remove', ids });
+      if (firebaseReady && db && auth.currentUser && state.room.active && state.room.code !== 'DEMO01') {
+        for (const id of ids) {
+          try {
+            const strokeDoc = doc(db, 'artifacts', appId, 'public', 'data', `room_${state.room.code}_strokes`, id);
+            await deleteDoc(strokeDoc);
+          } catch (_) {}
+        }
+      }
+    }
+
+    let itemSyncTimers = {};
+    function persistItemUpsert(item) {
+      broadcastMessage({ type: 'item_upsert', item });
+      if (firebaseReady && db && auth.currentUser && state.room.active && state.room.code !== 'DEMO01') {
+        clearTimeout(itemSyncTimers[item.id]);
+        itemSyncTimers[item.id] = setTimeout(async () => {
+          try {
+            const itemDoc = doc(db, 'artifacts', appId, 'public', 'data', `room_${state.room.code}_items`, item.id);
+            await setDoc(itemDoc, item);
+          } catch (_) {}
+        }, 120);
+      }
+    }
+
+    async function persistItemRemove(id) {
+      broadcastMessage({ type: 'item_remove', id });
+      if (firebaseReady && db && auth.currentUser && state.room.active && state.room.code !== 'DEMO01') {
+        try {
+          const itemDoc = doc(db, 'artifacts', appId, 'public', 'data', `room_${state.room.code}_items`, id);
+          await deleteDoc(itemDoc);
+        } catch (_) {}
+      }
+    }
+
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeCanvas() {
+      const rect = viewport.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(rect.width * dpr);
+      const h = Math.floor(rect.height * dpr);
+      gridCanvas.width = w;
+      gridCanvas.height = h;
+      strokeCanvas.width = w;
+      strokeCanvas.height = h;
+      renderFrame();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    let needsRender = true;
+    function animationLoop() {
+      const dy = state.camera.targetY - state.camera.y;
+      const dx = state.camera.targetX - state.camera.x;
+
+      if (Math.abs(dy) > 0.1 || Math.abs(dx) > 0.1) {
+        state.camera.y += dy * 0.22;
+        state.camera.x += dx * 0.22;
+        updateWorldTransform();
+        needsRender = true;
+      }
+
+      if (needsRender) {
+        renderFrame();
+        needsRender = false;
+      }
+
+      requestAnimationFrame(animationLoop);
+    }
+
+    function updateWorldTransform() {
+      const tx = -state.camera.x;
+      const ty = -state.camera.y;
+      const transformStr = `translate3d(${tx}px, ${ty}px, 0)`;
+      worldLayer.style.transform = transformStr;
+      cursorsWorldLayer.style.transform = transformStr;
+      scrollDepthLabel.textContent = `Y: ${Math.round(state.camera.y)} px`;
+    }
+
+    function renderFrame() {
+      const w = gridCanvas.width / dpr;
+      const h = gridCanvas.height / dpr;
+
+      gridCtx.save();
+      gridCtx.scale(dpr, dpr);
+      gridCtx.fillStyle = '#faf9f5';
+      gridCtx.fillRect(0, 0, w, h);
+
+      const gridSize = 36;
+      const offsetX = ((-state.camera.x % gridSize) + gridSize) % gridSize;
+      const offsetY = ((-state.camera.y % gridSize) + gridSize) % gridSize;
+
+      gridCtx.beginPath();
+      gridCtx.strokeStyle = '#ebe9e1';
+      gridCtx.lineWidth = 1;
+
+      for (let x = offsetX; x < w; x += gridSize) {
+        gridCtx.moveTo(x, 0);
+        gridCtx.lineTo(x, h);
+      }
+      for (let y = offsetY; y < h; y += gridSize) {
+        gridCtx.moveTo(0, y);
+        gridCtx.lineTo(w, y);
+      }
+      gridCtx.stroke();
+
+      const pageHeight = 1200;
+      const firstPage = Math.max(1, Math.floor(state.camera.y / pageHeight));
+      const lastPage = Math.floor((state.camera.y + h) / pageHeight) + 1;
+      gridCtx.font = '500 11px Inter, sans-serif';
+      gridCtx.fillStyle = '#cbd5e1';
+      for (let p = firstPage; p <= lastPage; p++) {
+        const screenY = p * pageHeight - state.camera.y;
+        if (screenY >= 0 && screenY <= h) {
+          gridCtx.fillText(`Section ${p}`, 24, screenY - 8);
+        }
+      }
+      gridCtx.restore();
+
+      strokeCtx.save();
+      strokeCtx.scale(dpr, dpr);
+      strokeCtx.clearRect(0, 0, w, h);
+      strokeCtx.save();
+      strokeCtx.translate(-state.camera.x, -state.camera.y);
+
+      const viewTop = state.camera.y - 100;
+      const viewBottom = state.camera.y + h + 100;
+
+      for (let i = 0; i < state.strokes.length; i++) {
+        const s = state.strokes[i];
+        if (s.maxY < viewTop || s.minY > viewBottom) continue;
+        drawSmoothStroke(strokeCtx, s);
+      }
+
+      if (state.currentStroke) {
+        drawSmoothStroke(strokeCtx, state.currentStroke);
+      }
+
+      if (state.tool === 'eraser' && state.eraserPos) {
+        strokeCtx.beginPath();
+        strokeCtx.arc(state.eraserPos.x, state.eraserPos.y, 18, 0, Math.PI * 2);
+        strokeCtx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+        strokeCtx.fill();
+        strokeCtx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+        strokeCtx.lineWidth = 1.5;
+        strokeCtx.stroke();
+      }
+
+      strokeCtx.restore();
+      strokeCtx.restore();
+    }
+
+    function drawSmoothStroke(context, stroke) {
+      const pts = stroke.points;
+      if (!pts || pts.length === 0) return;
+
+      context.save();
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.strokeStyle = stroke.color;
+      context.lineWidth = stroke.size;
+
+      context.beginPath();
+      if (pts.length === 1) {
+        context.arc(pts[0].x, pts[0].y, stroke.size / 2, 0, Math.PI * 2);
+        context.fillStyle = stroke.color;
+        context.fill();
+      } else {
+        context.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const midX = (pts[i].x + pts[i + 1].x) / 2;
+          const midY = (pts[i].y + pts[i + 1].y) / 2;
+          context.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+        }
+        const last = pts[pts.length - 1];
+        context.lineTo(last.x, last.y);
+        context.stroke();
+      }
+      context.restore();
+    }
+
+    viewport.addEventListener('wheel', (e) => {
+      if (e.target.tagName === 'TEXTAREA' && e.target.scrollHeight > e.target.clientHeight) return;
+      e.preventDefault();
+      const deltaY = e.deltaY;
+      const deltaX = e.shiftKey ? e.deltaY : e.deltaX;
+      state.camera.targetY = Math.max(0, state.camera.targetY + deltaY);
+      state.camera.targetX += deltaX * 0.6;
+    }, { passive: false });
+
+    document.getElementById('btnScrollTop').addEventListener('click', () => {
+      state.camera.targetY = 0;
+      state.camera.targetX = 0;
+    });
+
+    document.getElementById('btnScrollDown').addEventListener('click', () => {
+      state.camera.targetY += Math.max(500, window.innerHeight * 0.75);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space' && !state.isSpacePanning) {
+        state.isSpacePanning = true;
+        viewport.classList.add('cursor-pan');
+      } else if (e.key === 'v' || e.key === 'V') setTool('select');
+      else if (e.key === 'p' || e.key === 'P') setTool('pen');
+      else if (e.key === 'e' || e.key === 'E') setTool('eraser');
+      else if (e.key === 's' || e.key === 'S') createStickyNote();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        state.isSpacePanning = false;
+        updateCursorClass();
+      }
+    });
+
+    function screenToWorld(clientX, clientY) {
+      const rect = viewport.getBoundingClientRect();
+      return {
+        x: clientX - rect.left + state.camera.x,
+        y: clientY - rect.top + state.camera.y
+      };
+    }
+
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('header, aside, #webrtcModal, #menuModal, #authLobbyOverlay, button')) return;
+      if (state.tool === 'select' && e.target.closest('.board-item')) return;
+
+      const worldPt = screenToWorld(e.clientX, e.clientY);
+
+      if (e.button === 1 || state.tool === 'pan' || state.isSpacePanning) {
+        state.isPanning = true;
+        state.panStart = { x: e.clientX, y: e.clientY, camX: state.camera.targetX, camY: state.camera.targetY };
+        viewport.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      if (!canCurrentUserEdit()) return;
+
+      if (state.tool === 'pen') {
+        state.isDrawing = true;
+        state.currentStroke = {
+          id: 'stroke_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          color: state.color,
+          size: state.size,
+          points: [worldPt],
+          minY: worldPt.y,
+          maxY: worldPt.y,
+          authorId: state.user.id
+        };
+        needsRender = true;
+        viewport.setPointerCapture(e.pointerId);
+      } else if (state.tool === 'eraser') {
+        state.isDrawing = true;
+        eraseAtPoint(worldPt);
+        viewport.setPointerCapture(e.pointerId);
+      }
+    });
+
+    let lastCursorBroadcast = 0;
+    viewport.addEventListener('pointermove', (e) => {
+      const worldPt = screenToWorld(e.clientX, e.clientY);
+
+      if (state.tool === 'eraser') {
+        state.eraserPos = worldPt;
+        needsRender = true;
+      } else if (state.eraserPos) {
+        state.eraserPos = null;
+        needsRender = true;
+      }
+
+      const now = performance.now();
+      if (now - lastCursorBroadcast > 32 && state.room.active) {
+        lastCursorBroadcast = now;
+        broadcastMessage({
+          type: 'cursor',
+          peerId: state.user.id,
+          name: `${state.user.name} (${state.user.role})`,
+          color: state.user.cursorColor,
+          x: worldPt.x,
+          y: worldPt.y
+        });
+      }
+
+      if (state.isPanning) {
+        const dx = e.clientX - state.panStart.x;
+        const dy = e.clientY - state.panStart.y;
+        state.camera.targetX = state.panStart.camX - dx;
+        state.camera.targetY = Math.max(0, state.panStart.camY - dy);
+        return;
+      }
+
+      if (!state.isDrawing) return;
+
+      if (state.tool === 'pen' && state.currentStroke) {
+        const pts = state.currentStroke.points;
+        const prev = pts[pts.length - 1];
+        const dist = Math.hypot(worldPt.x - prev.x, worldPt.y - prev.y);
+        if (dist >= 1.5) {
+          pts.push(worldPt);
+          if (worldPt.y < state.currentStroke.minY) state.currentStroke.minY = worldPt.y;
+          if (worldPt.y > state.currentStroke.maxY) state.currentStroke.maxY = worldPt.y;
+          needsRender = true;
+        }
+      } else if (state.tool === 'eraser') {
+        eraseAtPoint(worldPt);
+      }
+    });
+
+    viewport.addEventListener('pointerup', () => {
+      if (state.isPanning) state.isPanning = false;
+      if (state.isDrawing && state.tool === 'pen' && state.currentStroke) {
+        state.strokes.push(state.currentStroke);
+        persistStrokeAdd(state.currentStroke);
+        state.currentStroke = null;
+        needsRender = true;
+      }
+      state.isDrawing = false;
+    });
+
+    function eraseAtPoint(pt) {
+      const hitRadius = 18;
+      const beforeCount = state.strokes.length;
+      const removedIds = [];
+
+      state.strokes = state.strokes.filter((stroke) => {
+        if (pt.y < stroke.minY - hitRadius || pt.y > stroke.maxY + hitRadius) return true;
+        const hit = stroke.points.some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) < hitRadius);
+        if (hit) removedIds.push(stroke.id);
+        return !hit;
+      });
+
+      if (state.strokes.length !== beforeCount) {
+        needsRender = true;
+        persistStrokeRemove(removedIds);
+      }
+    }
+
+    const STICKY_COLORS = ['#fef08a', '#fbcfe8', '#bae6fd', '#fed7aa', '#bbf7d0'];
+    let stickyColorIdx = 0;
+
+    function createStickyNote(customData = null) {
+      if (!customData && !canCurrentUserEdit()) return;
+      const bg = customData?.bg || STICKY_COLORS[stickyColorIdx++ % STICKY_COLORS.length];
+      const item = {
+        id: customData?.id || 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: 'sticky',
+        x: customData?.x ?? (state.camera.x + window.innerWidth * 0.42 + (Math.random() * 40 - 20)),
+        y: customData?.y ?? (state.camera.y + window.innerHeight * 0.35 + (Math.random() * 40 - 20)),
+        width: customData?.width || 195,
+        height: customData?.height || 185,
+        content: customData?.content ?? 'Double-click or type note...',
+        bg,
+        rotation: customData?.rotation ?? (Math.random() * 4 - 2)
+      };
+
+      state.items.push(item);
+      renderBoardItem(item);
+      persistItemUpsert(item);
+    }
+
+    window.addEventListener('paste', (e) => {
+      if (!state.room.active) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.indexOf('image') !== -1) {
+          e.preventDefault();
+          if (!canCurrentUserEdit()) return;
+          const blob = items[i].getAsFile();
+          processAndAddImageFile(blob);
+          return;
+        }
+      }
+    });
+
+    viewport.addEventListener('dragover', (e) => e.preventDefault());
+    viewport.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (!state.room.active || !canCurrentUserEdit()) return;
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith('image/')) {
+        const dropWorld = screenToWorld(e.clientX, e.clientY);
+        processAndAddImageFile(file, dropWorld.x, dropWorld.y);
+      }
+    });
+
+    const imageFileInput = document.getElementById('imageFileInput');
+    document.getElementById('btnAddImage').addEventListener('click', () => {
+      if (canCurrentUserEdit()) imageFileInput.click();
+    });
+    document.getElementById('btnToolbarImage').addEventListener('click', () => {
+      if (canCurrentUserEdit()) imageFileInput.click();
+    });
+
+    imageFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        processAndAddImageFile(file);
+        imageFileInput.value = '';
+      }
+    });
+
+    function processAndAddImageFile(file, dropX = null, dropY = null) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 760;
+          let targetW = img.width;
+          let targetH = img.height;
+
+          if (targetW > maxDim || targetH > maxDim) {
+            const ratio = Math.min(maxDim / targetW, maxDim / targetH);
+            targetW = Math.round(targetW * ratio);
+            targetH = Math.round(targetH * ratio);
+          }
+
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = targetW;
+          offCanvas.height = targetH;
+          const offCtx = offCanvas.getContext('2d');
+          offCtx.drawImage(img, 0, 0, targetW, targetH);
+
+          const compressedDataUrl = offCanvas.toDataURL('image/webp', 0.8);
+          const displayW = Math.min(targetW, 340);
+          const displayH = Math.round(displayW * (targetH / targetW));
+
+          const item = {
+            id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            type: 'image',
+            x: dropX !== null ? dropX - displayW / 2 : state.camera.x + (window.innerWidth - displayW) / 2,
+            y: dropY !== null ? dropY - displayH / 2 : state.camera.y + (window.innerHeight - displayH) / 2,
+            width: displayW,
+            height: displayH,
+            content: compressedDataUrl,
+            rotation: 0
+          };
+
+          state.items.push(item);
+          renderBoardItem(item);
+          persistItemUpsert(item);
+          showToast('Picture pasted onto board — draw directly over it or switch to Select to move!');
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderBoardItem(item) {
+      let el = document.getElementById(item.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = item.id;
+        el.className = 'board-item absolute pointer-events-auto group select-none';
+        itemsContainer.appendChild(el);
+        attachItemInteractions(el, item.id);
+      }
+
+      el.style.left = `${item.x}px`;
+      el.style.top = `${item.y}px`;
+      el.style.width = `${item.width}px`;
+      el.style.height = `${item.height}px`;
+      el.style.transform = `rotate(${item.rotation || 0}deg)`;
+
+      if (item.type === 'sticky') {
+        el.classList.add('sticky-note', 'rounded-xl', 'p-3.5', 'flex', 'flex-col');
+        el.style.backgroundColor = item.bg || '#fef08a';
+        const existingTa = el.querySelector('.sticky-textarea');
+        if (existingTa && document.activeElement === existingTa) return;
+        el.innerHTML = `
+          <div class="drag-handle w-full h-4 cursor-grab active:cursor-grabbing flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity -mt-1 mb-1">
+            <span class="w-6 h-1 rounded-full bg-black/15 mx-auto"></span>
+            <button class="btn-delete-item text-slate-600 hover:text-rose-600 text-xs font-bold px-1" title="Remove Note">×</button>
+          </div>
+          <textarea class="sticky-textarea w-full flex-1 bg-transparent resize-none border-none focus:outline-none text-slate-800 text-sm sm:text-base leading-snug font-medium" spellcheck="false">${escapeHtml(item.content)}</textarea>
+          <div class="resize-handle absolute bottom-1 right-1 w-3.5 h-3.5 cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-end">
+            <span class="w-2 h-2 border-r-2 border-b-2 border-slate-500/60 rounded-xs"></span>
+          </div>
+        `;
+
+        const textarea = el.querySelector('.sticky-textarea');
+        textarea.addEventListener('input', (e) => {
+          if (!canCurrentUserEdit()) return;
+          const targetItem = state.items.find((it) => it.id === item.id);
+          if (targetItem) {
+            targetItem.content = e.target.value;
+            persistItemUpsert(targetItem);
+          }
+        });
+      } else if (item.type === 'image') {
+        el.classList.add('board-image-card', 'rounded-xl', 'bg-white', 'p-1.5', 'border', 'border-slate-200/80');
+        el.innerHTML = `
+          <img src="${item.content}" draggable="false" class="w-full h-full object-contain rounded-lg pointer-events-none" />
+          <button class="btn-delete-item absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full bg-white shadow-md border border-slate-200 text-slate-600 hover:text-rose-600 font-bold text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center" title="Delete Picture">×</button>
+          <div class="resize-handle absolute bottom-1.5 right-1.5 w-5 h-5 rounded-md bg-white/90 shadow-xs border border-slate-200 cursor-nwse-resize opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            <svg class="w-3 h-3 text-slate-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 13v6h-6M5 11V5h6" />
+            </svg>
+          </div>
+        `;
+      }
+
+      const delBtn = el.querySelector('.btn-delete-item');
+      if (delBtn) {
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!canCurrentUserEdit()) return;
+          removeBoardItem(item.id, true);
+        });
+      }
+    }
+
+    function removeBoardItem(id, shouldPersist = false) {
+      state.items = state.items.filter((it) => it.id !== id);
+      const el = document.getElementById(id);
+      if (el) el.remove();
+      if (shouldPersist) persistItemRemove(id);
+    }
+
+    function attachItemInteractions(el, itemId) {
+      let mode = null;
+      let startX = 0, startY = 0, origX = 0, origY = 0, origW = 0, origH = 0;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.btn-delete-item')) return;
+        if (e.target.tagName === 'TEXTAREA' && !e.target.closest('.drag-handle')) return;
+        if (!canCurrentUserEdit()) return;
+
+        e.stopPropagation();
+        const item = state.items.find((it) => it.id === itemId);
+        if (!item) return;
+
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = item.x;
+        origY = item.y;
+        origW = item.width;
+        origH = item.height;
+
+        mode = e.target.closest('.resize-handle') ? 'resize' : 'drag';
+        el.setPointerCapture(e.pointerId);
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!mode) return;
+        const item = state.items.find((it) => it.id === itemId);
+        if (!item) return;
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (mode === 'drag') {
+          item.x = origX + dx;
+          item.y = origY + dy;
+          el.style.left = `${item.x}px`;
+          el.style.top = `${item.y}px`;
+        } else if (mode === 'resize') {
+          item.width = Math.max(110, origW + dx);
+          item.height = Math.max(90, origH + dy);
+          el.style.width = `${item.width}px`;
+          el.style.height = `${item.height}px`;
+        }
+
+        persistItemUpsert(item);
+      });
+
+      el.addEventListener('pointerup', () => { mode = null; });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function updateRemoteCursor(data) {
+      if (!data.peerId || data.peerId === state.user.id) return;
+
+      let cursorEl = document.getElementById(`cursor_${data.peerId}`);
+      if (!cursorEl) {
+        cursorEl = document.createElement('div');
+        cursorEl.id = `cursor_${data.peerId}`;
+        cursorEl.className = 'remote-cursor absolute top-0 left-0 flex flex-col items-start';
+        cursorEl.innerHTML = `
+          <svg class="w-5 h-5 drop-shadow-sm" viewBox="0 0 24 24" fill="${data.color || '#ea580c'}">
+            <path d="M5.5 3.21V20.8c0 .45.54.67.85.35l4.86-4.86a.5.5 0 0 1 .35-.15h6.87c.45 0 .67-.53.35-.85L6.35 2.86a.5.5 0 0 0-.85.35Z" stroke="white" stroke-width="1.5"/>
+          </svg>
+          <span class="ml-3 -mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold text-white shadow-sm whitespace-nowrap" style="background-color: ${data.color || '#ea580c'}">
+            ${escapeHtml(data.name || 'Student')}
+          </span>
+        `;
+        cursorsContainer.appendChild(cursorEl);
+      }
+
+      cursorEl.style.transform = `translate3d(${data.x}px, ${data.y}px, 0)`;
+      updatePeerConnectedUI(data.name || 'Peer');
+    }
+
+    const rtcConfig = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    function broadcastMessage(payload) {
+      const serialized = JSON.stringify(payload);
+      if (state.webrtc.dc && state.webrtc.dc.readyState === 'open') {
+        try { state.webrtc.dc.send(serialized); } catch (_) {}
+      }
+      if (localChannel) localChannel.postMessage(payload);
+    }
+
+    function handleIncomingSync(msg) {
+      if (!msg || typeof msg !== 'object') return;
+
+      switch (msg.type) {
+        case 'cursor':
+          updateRemoteCursor(msg);
+          break;
+        case 'stroke_add':
+          if (!state.strokes.some((s) => s.id === msg.stroke.id)) {
+            state.strokes.push(msg.stroke);
+            needsRender = true;
+          }
+          break;
+        case 'stroke_remove':
+          state.strokes = state.strokes.filter((s) => !msg.ids.includes(s.id));
+          needsRender = true;
+          break;
+        case 'item_upsert': {
+          const idx = state.items.findIndex((it) => it.id === msg.item.id);
+          if (idx >= 0) state.items[idx] = msg.item;
+          else state.items.push(msg.item);
+          renderBoardItem(msg.item);
+          break;
+        }
+        case 'item_remove':
+          removeBoardItem(msg.id, false);
+          break;
+        case 'full_sync_request':
+          broadcastMessage({ type: 'full_sync_state', strokes: state.strokes, items: state.items });
+          break;
+        case 'full_sync_state':
+          msg.strokes?.forEach((s) => {
+            if (!state.strokes.some((existing) => existing.id === s.id)) state.strokes.push(s);
+          });
+          msg.items?.forEach((it) => {
+            if (!state.items.some((existing) => existing.id === it.id)) {
+              state.items.push(it);
+              renderBoardItem(it);
+            }
+          });
+          needsRender = true;
+          break;
+        case 'clear_board':
+          state.strokes = [];
+          state.items = [];
+          itemsContainer.innerHTML = '';
+          needsRender = true;
+          break;
+      }
+    }
+
+    function setupDataChannel(dc) {
+      state.webrtc.dc = dc;
+      dc.onopen = () => {
+        state.webrtc.connected = true;
+        document.getElementById('webrtcConnectionBadge').textContent = 'WebRTC Direct P2P Active';
+        showToast('Direct WebRTC Peer-to-Peer Stream Connected!');
+        broadcastMessage({ type: 'full_sync_request' });
+      };
+      dc.onmessage = (e) => {
+        try { handleIncomingSync(JSON.parse(e.data)); } catch (_) {}
+      };
+      dc.onclose = () => {
+        state.webrtc.connected = false;
+        document.getElementById('webrtcConnectionBadge').textContent = 'Cloud Sync Active';
+      };
+    }
+
+    function createPeerConnection() {
+      const pc = new RTCPeerConnection(rtcConfig);
+      state.webrtc.pc = pc;
+      if (state.webrtc.localStream) {
+        state.webrtc.localStream.getTracks().forEach((track) => pc.addTrack(track, state.webrtc.localStream));
+      }
+      pc.ontrack = (event) => {
+        const remoteVideo = document.getElementById('remoteVideo');
+        const remoteFallback = document.getElementById('remoteAvatarFallback');
+        if (event.streams && event.streams[0]) {
+          remoteVideo.srcObject = event.streams[0];
+          remoteVideo.classList.remove('hidden');
+          remoteFallback.classList.add('hidden');
+        }
+      };
+      pc.ondatachannel = (event) => setupDataChannel(event.channel);
+      return pc;
+    }
+
+    function updatePeerConnectedUI(peerLabel) {
+      document.getElementById('statusDot').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+      document.getElementById('remoteStatusPill').classList.remove('hidden');
+      document.getElementById('remoteNameBadge').textContent = peerLabel.split(' ')[0];
+      const remoteCard = document.getElementById('remotePeerCard');
+      remoteCard.classList.remove('border-dashed', 'border-slate-300');
+      remoteCard.classList.add('border-emerald-400', 'bg-emerald-50');
+    }
+
+    document.getElementById('btnToggleCam').addEventListener('click', async () => {
+      try {
+        if (!state.webrtc.localStream) {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          state.webrtc.localStream = stream;
+          const localVideo = document.getElementById('localVideo');
+          localVideo.srcObject = stream;
+          localVideo.classList.remove('hidden');
+          document.getElementById('localAvatarFallback').classList.add('hidden');
+          document.getElementById('btnToggleCam').classList.add('bg-blue-100', 'text-blue-600');
+          document.getElementById('btnToggleMic').classList.add('bg-blue-100', 'text-blue-600');
+          showToast('Camera & Mic enabled for WebRTC');
+        } else {
+          const videoTrack = state.webrtc.localStream.getVideoTracks()[0];
+          if (videoTrack) {
+            videoTrack.enabled = !videoTrack.enabled;
+            document.getElementById('btnToggleCam').classList.toggle('bg-blue-100', videoTrack.enabled);
+            document.getElementById('btnToggleCam').classList.toggle('text-blue-600', videoTrack.enabled);
+          }
+        }
+      } catch (err) {
+        showToast('Camera unavailable — whiteboard sync still works!');
+      }
+    });
+
+    document.getElementById('btnToggleMic').addEventListener('click', () => {
+      if (!state.webrtc.localStream) {
+        document.getElementById('btnToggleCam').click();
+        return;
+      }
+      const audioTrack = state.webrtc.localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = !audioTrack.enabled;
+        document.getElementById('btnToggleMic').classList.toggle('bg-blue-100', audioTrack.enabled);
+        document.getElementById('btnToggleMic').classList.toggle('text-blue-600', audioTrack.enabled);
+        showToast(audioTrack.enabled ? 'Microphone unmuted' : 'Microphone muted');
+      }
+    });
+
+    function setTool(toolName) {
+      state.tool = toolName;
+      if (toolName !== 'eraser') state.eraserPos = null;
+      needsRender = true;
+
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        const isActive = btn.dataset.tool === toolName;
+        btn.classList.toggle('active', isActive);
+        btn.classList.toggle('bg-blue-50', isActive && toolName !== 'eraser');
+        btn.classList.toggle('text-blue-600', isActive && toolName !== 'eraser');
+        btn.classList.toggle('bg-rose-50', isActive && toolName === 'eraser');
+        btn.classList.toggle('text-rose-600', isActive && toolName === 'eraser');
+        btn.classList.toggle('text-slate-600', !isActive);
+      });
+
+      viewport.classList.toggle('mode-drawing', toolName === 'pen');
+      viewport.classList.toggle('mode-erasing', toolName === 'eraser');
+      updateCursorClass();
+    }
+
+    function updateCursorClass() {
+      viewport.classList.remove('cursor-select', 'cursor-pen', 'cursor-eraser', 'cursor-pan');
+      if (state.isSpacePanning) viewport.classList.add('cursor-pan');
+      else viewport.classList.add(`cursor-${state.tool}`);
+    }
+
+    document.querySelectorAll('.tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setTool(btn.dataset.tool));
+    });
+
+    document.querySelectorAll('.color-swatch').forEach((swatch) => {
+      swatch.addEventListener('click', () => {
+        state.color = swatch.dataset.color;
+        setTool('pen');
+        document.querySelectorAll('.color-swatch').forEach((s) => {
+          s.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500', 'scale-105');
+        });
+        swatch.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500', 'scale-105');
+      });
+    });
+
+    document.querySelectorAll('.size-swatch').forEach((swatch) => {
+      swatch.addEventListener('click', () => {
+        state.size = Number(swatch.dataset.size);
+        setTool('pen');
+        document.querySelectorAll('.size-swatch').forEach((s) => s.classList.remove('bg-slate-100'));
+        swatch.classList.add('bg-slate-100');
+      });
+    });
+
+    document.getElementById('btnAddSticky').addEventListener('click', () => createStickyNote());
+
+    const webrtcModal = document.getElementById('webrtcModal');
+    document.getElementById('btnOpenConnect').addEventListener('click', () => {
+      webrtcModal.classList.remove('hidden');
+      webrtcModal.classList.add('flex');
+    });
+    document.getElementById('remotePeerCard').addEventListener('click', () => {
+      webrtcModal.classList.remove('hidden');
+      webrtcModal.classList.add('flex');
+    });
+    document.getElementById('btnCloseModal').addEventListener('click', () => {
+      webrtcModal.classList.add('hidden');
+      webrtcModal.classList.remove('flex');
+    });
+
+    const menuModal = document.getElementById('menuModal');
+    document.getElementById('btnBoardMenu').addEventListener('click', () => {
+      menuModal.classList.remove('hidden');
+      menuModal.classList.add('flex');
+    });
+    document.getElementById('btnCloseMenu').addEventListener('click', () => {
+      menuModal.classList.add('hidden');
+      menuModal.classList.remove('flex');
+    });
+
+    async function clearEntireBoard() {
+      if (!canCurrentUserEdit()) return;
+      state.strokes = [];
+      state.currentStroke = null;
+      state.items = [];
+      itemsContainer.innerHTML = '';
+      state.camera.targetX = 0;
+      state.camera.targetY = 0;
+      needsRender = true;
+      broadcastMessage({ type: 'clear_board' });
+      menuModal.classList.add('hidden');
+      menuModal.classList.remove('flex');
+      showToast('Board cleared for all participants');
+
+      if (firebaseReady && db && auth.currentUser && state.room.active && state.room.code !== 'DEMO01') {
+        try {
+          const strokesCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.room.code}_strokes`);
+          const itemsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${state.room.code}_items`);
+          const [sSnap, iSnap] = await Promise.all([getDocs(strokesCol), getDocs(itemsCol)]);
+          sSnap.forEach((d) => deleteDoc(d.ref));
+          iSnap.forEach((d) => deleteDoc(d.ref));
+        } catch (_) {}
+      }
+    }
+
+    document.getElementById('btnClearBoard').addEventListener('click', clearEntireBoard);
+    document.getElementById('btnToolbarClear').addEventListener('click', clearEntireBoard);
+
+    async function exportBoardAsPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF engine still loading, please try again in a second.');
+        return;
+      }
+
+      menuModal.classList.add('hidden');
+      menuModal.classList.remove('flex');
+      showToast('Generating multi-page PDF with header & footer...');
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+      const pdfW = pdf.internal.pageSize.getWidth();
+      const pdfH = pdf.internal.pageSize.getHeight();
+
+      const headerH = 54;
+      const footerH = 42;
+      const marginX = 28;
+      const contentW = pdfW - marginX * 2;
+      const contentH = pdfH - headerH - footerH;
+
+      let maxContentY = 900;
+      state.strokes.forEach((s) => { if (s.maxY + 80 > maxContentY) maxContentY = s.maxY + 80; });
+      state.items.forEach((it) => { const bottom = it.y + it.height + 80; if (bottom > maxContentY) maxContentY = bottom; });
+
+      const virtualBoardW = Math.max(1000, window.innerWidth);
+      const scaleFactor = contentW / virtualBoardW;
+      const sliceWorldH = contentH / scaleFactor;
+      const totalPages = Math.max(1, Math.ceil(maxContentY / sliceWorldH));
+
+      const loadedImages = {};
+      await Promise.all(
+        state.items.filter((it) => it.type === 'image').map((it) => new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => { loadedImages[it.id] = img; resolve(); };
+          img.onerror = () => resolve();
+          img.src = it.content;
+        }))
+      );
+
+      const lessonTitle = document.getElementById('inputLessonTitle').value.trim() || 'Infinite Class Board — Lesson Notes';
+      const dateStr = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+      const renderScale = 2;
+      const sliceCanvas = document.createElement('canvas');
+      sliceCanvas.width = Math.round(virtualBoardW * renderScale);
+      sliceCanvas.height = Math.round(sliceWorldH * renderScale);
+      const sCtx = sliceCanvas.getContext('2d');
+
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        if (pageIdx > 0) pdf.addPage();
+
+        const sliceStartY = pageIdx * sliceWorldH;
+        const sliceEndY = sliceStartY + sliceWorldH;
+
+        sCtx.save();
+        sCtx.scale(renderScale, renderScale);
+        sCtx.fillStyle = '#faf9f5';
+        sCtx.fillRect(0, 0, virtualBoardW, sliceWorldH);
+
+        sCtx.beginPath();
+        sCtx.strokeStyle = '#ebe9e1';
+        sCtx.lineWidth = 1;
+        const gSize = 36;
+        for (let gx = 0; gx < virtualBoardW; gx += gSize) { sCtx.moveTo(gx, 0); sCtx.lineTo(gx, sliceWorldH); }
+        const firstGy = Math.ceil(sliceStartY / gSize) * gSize;
+        for (let gy = firstGy; gy < sliceEndY; gy += gSize) {
+          const localY = gy - sliceStartY;
+          sCtx.moveTo(0, localY);
+          sCtx.lineTo(virtualBoardW, localY);
+        }
+        sCtx.stroke();
+
+        sCtx.translate(0, -sliceStartY);
+
+        state.items.forEach((it) => {
+          if (it.y + it.height < sliceStartY || it.y > sliceEndY) return;
+          sCtx.save();
+          if (it.type === 'image' && loadedImages[it.id]) {
+            sCtx.fillStyle = '#ffffff';
+            sCtx.strokeStyle = '#cbd5e1';
+            sCtx.lineWidth = 1.5;
+            sCtx.fillRect(it.x, it.y, it.width, it.height);
+            sCtx.strokeRect(it.x, it.y, it.width, it.height);
+            sCtx.drawImage(loadedImages[it.id], it.x + 4, it.y + 4, it.width - 8, it.height - 8);
+          } else if (it.type === 'sticky') {
+            sCtx.fillStyle = it.bg || '#fef08a';
+            sCtx.fillRect(it.x, it.y, it.width, it.height);
+            sCtx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
+            sCtx.lineWidth = 1;
+            sCtx.strokeRect(it.x, it.y, it.width, it.height);
+
+            sCtx.fillStyle = '#1e293b';
+            sCtx.font = '500 14px Inter, sans-serif';
+            const words = String(it.content || '').split(/\s+/);
+            let line = '';
+            let textY = it.y + 24;
+            const maxTextW = it.width - 24;
+            words.forEach((word) => {
+              const testLine = line ? `${line} ${word}` : word;
+              if (sCtx.measureText(testLine).width > maxTextW && line) {
+                sCtx.fillText(line, it.x + 12, textY);
+                line = word;
+                textY += 18;
+              } else line = testLine;
+            });
+            if (line && textY < it.y + it.height - 8) sCtx.fillText(line, it.x + 12, textY);
+          }
+          sCtx.restore();
+        });
+
+        state.strokes.forEach((s) => {
+          if (s.maxY < sliceStartY || s.minY > sliceEndY) return;
+          drawSmoothStroke(sCtx, s);
+        });
+
+        sCtx.restore();
+
+        const sliceDataUrl = sliceCanvas.toDataURL('image/jpeg', 0.92);
+        pdf.addImage(sliceDataUrl, 'JPEG', marginX, headerH, contentW, contentH);
+
+        pdf.setDrawColor(226, 232, 240);
+        pdf.setLineWidth(0.8);
+        pdf.rect(marginX, headerH, contentW, contentH);
+
+        pdf.setFillColor(248, 250, 252);
+        pdf.rect(0, 0, pdfW, headerH - 6, 'F');
+        pdf.setDrawColor(203, 213, 225);
+        pdf.line(marginX, headerH - 6, pdfW - marginX, headerH - 6);
+
+        pdf.setFillColor(37, 99, 235);
+        pdf.roundedRect(marginX, 14, 24, 24, 5, 5, 'F');
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(9);
+        pdf.text('ICB', marginX + 4.5, 29);
+
+        pdf.setTextColor(15, 23, 42);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(13);
+        pdf.text(lessonTitle, marginX + 32, 25);
+
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8.5);
+        pdf.text(`Room: ${state.room.code}  •  ${state.user.name} (${state.user.role})`, marginX + 32, 38);
+        pdf.text(`Date: ${dateStr}`, pdfW - marginX, 38, { align: 'right' });
+
+        const footerTop = pdfH - footerH + 6;
+        pdf.setDrawColor(226, 232, 240);
+        pdf.line(marginX, footerTop, pdfW - marginX, footerTop);
+
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8.5);
+        pdf.text('Infinite Class Board • Collaborative Classroom Notes', marginX, footerTop + 18);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(`Page ${pageIdx + 1} of ${totalPages}`, pdfW - marginX, footerTop + 18, { align: 'right' });
+      }
+
+      const safeFilename = lessonTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.pdf';
+      pdf.save(safeFilename);
+      showToast(`Downloaded ${safeFilename} (${totalPages} page${totalPages > 1 ? 's' : ''})!`);
+    }
+
+    document.getElementById('btnDownloadPDF').addEventListener('click', exportBoardAsPDF);
+
+    document.getElementById('btnLoadDemoLesson').addEventListener('click', () => {
+      loadSampleLesson();
+      menuModal.classList.add('hidden');
+      menuModal.classList.remove('flex');
+    });
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('opacity-0', '-translate-y-2');
+      banner.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => {
+        banner.classList.add('opacity-0', '-translate-y-2');
+        banner.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function createStarterSVGDataURI(svgBody, width, height) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgBody}</svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function loadSampleLesson() {
+      const centerX = Math.max(360, window.innerWidth / 2);
+
+      const solarSvg = createStarterSVGDataURI(`
+        <rect width="320" height="190" rx="12" fill="#0f172a"/>
+        <circle cx="24" cy="95" r="44" fill="#f59e0b"/>
+        <circle cx="24" cy="95" r="54" fill="#f59e0b" fill-opacity="0.22"/>
+        <ellipse cx="24" cy="95" rx="85" ry="42" fill="none" stroke="#334155" stroke-dasharray="3 3"/>
+        <ellipse cx="24" cy="95" rx="145" ry="65" fill="none" stroke="#334155" stroke-dasharray="3 3"/>
+        <ellipse cx="24" cy="95" rx="215" ry="85" fill="none" stroke="#334155" stroke-dasharray="3 3"/>
+        <circle cx="105" cy="82" r="7" fill="#38bdf8"/>
+        <circle cx="164" cy="76" r="14" fill="#d97706"/>
+        <circle cx="225" cy="68" r="11" fill="#eab308"/>
+        <ellipse cx="225" cy="68" rx="22" ry="6" transform="rotate(-18 225 68)" fill="none" stroke="#fde047" stroke-width="2.5"/>
+        <circle cx="278" cy="58" r="8" fill="#60a5fa"/>
+        <text x="160" y="172" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="11">Solar System Scale Diagram — Paste More Images Anywhere</text>
+      `, 320, 190);
+
+      createStickyNote({
+        id: 'demo_title_note',
+        x: centerX - 290,
+        y: 120,
+        width: 230,
+        height: 120,
+        bg: '#fef08a',
+        rotation: -1.5,
+        content: 'Group Project: Solar System\nScroll down infinitely to add planet research & paste diagrams!'
+      });
+
+      createStickyNote({
+        id: 'demo_student_note',
+        x: centerX + 95,
+        y: 135,
+        width: 205,
+        height: 155,
+        bg: '#fbcfe8',
+        rotation: 2,
+        content: 'Student Task:\n1. Paste a telescope photo (Ctrl+V)\n2. Label inner & outer planets\n3. Scroll down for Section 2'
+      });
+
+      const imgItem = {
+        id: 'demo_solar_img',
+        type: 'image',
+        x: centerX - 280,
+        y: 270,
+        width: 320,
+        height: 190,
+        content: solarSvg,
+        rotation: 0
+      };
+      state.items.push(imgItem);
+      renderBoardItem(imgItem);
+      persistItemUpsert(imgItem);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeCanvas();
+      initFirebaseAuth();
+      requestAnimationFrame(animationLoop);
+
+      if (paramAutoJoin && paramRoom) {
+        if (paramRole) selectLoginRole(paramRole);
+        if (paramName) document.getElementById('loginNameInput').value = paramName;
+        if (paramTitle) document.getElementById('teacherClassTitleInput').value = paramTitle;
+        document.getElementById('teacherRoomCodeInput').value = paramRoom;
+        document.getElementById('studentRoomCodeInput').value = paramRoom;
+        enterClassroom(false);
+      }
+    });
+  </script>
+</body>
+</html>
