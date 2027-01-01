@@ -653,7 +653,7 @@
                   }
                 }
               } catch {}
-            } else if (state.activeTool === 'infinite' || state.activeTool === 'multi-boards') {
+            } else if (state.activeTool === 'infinite-board' || state.activeTool === 'multi-boards') {
               try {
                 const ibRes = await hub.getInfBoardState();
                 if (ibRes.ok && ibRes.value && Array.isArray(ibRes.value.packets)) {
@@ -686,7 +686,7 @@
                 }
               }
             } catch {}
-          } else if (state.isTeacher && (state.activeTool === 'infinite' || state.activeTool === 'multi-boards') && state.selectedStudentId) {
+          } else if (state.isTeacher && (state.activeTool === 'infinite-board' || state.activeTool === 'multi-boards') && state.selectedStudentId) {
             try {
               const ibRes = await hub.teacherGetInfBoard(state.selectedStudentId);
               if (ibRes.ok && ibRes.studentEvents && Array.isArray(ibRes.studentEvents.packets)) {
@@ -874,7 +874,7 @@
           state.ibTeacherQueue.push({ ts: pktTs, room: msg.room, packet: msg.packet });
           if (state.ibTeacherQueue.length > 60) state.ibTeacherQueue = state.ibTeacherQueue.slice(-60);
           hub.teacherSaveInfBoard(state.selectedStudentId, { packets: state.ibTeacherQueue, updatedAt: pktTs }).catch(() => {});
-        } else if (!state.isTeacher && (!state.dataChannel || state.dataChannel.readyState !== 'open')) {
+        } else if (!state.isTeacher && (!state.dc || state.dc.readyState !== 'open')) {
           state.ibStudentQueue = state.ibStudentQueue || [];
           const lastTs = state.ibStudentQueue.length ? state.ibStudentQueue[state.ibStudentQueue.length - 1].ts : 0;
           const pktTs = ts > lastTs ? ts : lastTs + 1;
