@@ -1516,6 +1516,10 @@
             emitParent('MEET_SESSION_STATUS', { status: 'live', hostName: state.name, updatedAt: Date.now() });
           }
         }, 180000);
+      } else if (params.get('direct') === '1') {
+        state.admitted = true;
+        enterCallStage();
+        startSignaling();
       } else {
         state.admitted = false;
         $('lobbyView').classList.add('hidden');
@@ -1693,6 +1697,9 @@
     renderBgPickers();
     initLocalMedia();
     emitParent('MEET_READY');
+    if (params.get('autoJoin') === '1') {
+      joinSession();
+    }
   </script>
 </body>
 </html>

@@ -254,6 +254,8 @@
       meetUrl.searchParams.set('role', role);
       meetUrl.searchParams.set('name', name);
       meetUrl.searchParams.set('uid', uid);
+      meetUrl.searchParams.set('direct', '1');
+      meetUrl.searchParams.set('autoJoin', '1');
 
       return { targetSid, infRoom, wbRoom, cbRoom, meetRoom, roomLabel, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString(), meetUrl: meetUrl.toString() };
     }
