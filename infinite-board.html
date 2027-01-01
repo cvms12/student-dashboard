@@ -1668,6 +1668,8 @@
     });
 
     viewport.addEventListener('wheel', (e) => {
+      if (e.target.closest('#mathModal, #menuModal, #webrtcModal, #authLobbyOverlay')) return;
+      if (!document.getElementById('mathModal')?.classList.contains('hidden')) return;
       if (e.target.tagName === 'TEXTAREA' && e.target.scrollHeight > e.target.clientHeight) return;
       e.preventDefault();
       if (!canCurrentUserScroll()) { showToast('Teacher has locked scrolling for students'); return; }
