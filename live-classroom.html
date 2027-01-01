@@ -106,8 +106,8 @@
         </div>
       </div>
 
-      <!-- Center Segmented Tool Bar -->
-      <div class="hidden md:flex items-center gap-1 bg-slate-950/90 border border-slate-800 rounded-xl p-1">
+      <!-- Center Segmented Tool Bar (Teacher Only) -->
+      <div id="lcTopToolBar" class="hidden md:flex items-center gap-1 bg-slate-950/90 border border-slate-800 rounded-xl p-1">
         <button type="button" data-lc-tool="infinite-board" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition flex items-center gap-1.5">♾️ <span>Infinite Board</span></button>
         <button type="button" data-lc-tool="multi-boards" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">🗂️ <span>Multi Boards</span></button>
         <button type="button" data-lc-tool="whiteboard" class="lc-top-tool px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">🎨 <span>Whiteboard</span></button>
@@ -178,8 +178,8 @@
           </button>
         </div>
 
-        <!-- Mobile / Left-Panel Tool Switcher -->
-        <div class="space-y-1.5 pt-1 border-t border-slate-800/90">
+        <!-- Teacher-Only Tool Switcher -->
+        <div id="lcLeftToolsBox" class="space-y-1.5 pt-1 border-t border-slate-800/90">
           <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace Tools</div>
           <div class="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
             <button type="button" data-lc-tool="infinite-board" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-indigo-950/60 border-indigo-400 text-indigo-100">
@@ -211,6 +211,37 @@
               </div>
             </button>
           </div>
+        </div>
+
+        <!-- Live Text Chat with Emojis & Reactions (Below Video/Audio) -->
+        <div id="lcChatPanel" class="flex-1 min-h-[210px] flex flex-col gap-1.5 pt-1.5 border-t border-slate-800/90">
+          <div class="px-1 flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live Chat &amp; Reactions</span>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="sendReaction('👍')" class="hover:scale-125 transition text-xs" title="Thumbs Up">👍</button>
+              <button type="button" onclick="sendReaction('❤️')" class="hover:scale-125 transition text-xs" title="Love">❤️</button>
+              <button type="button" onclick="sendReaction('🎉')" class="hover:scale-125 transition text-xs" title="Celebrate">🎉</button>
+              <button type="button" onclick="sendReaction('👏')" class="hover:scale-125 transition text-xs" title="Clap">👏</button>
+              <button type="button" onclick="sendReaction('🤔')" class="hover:scale-125 transition text-xs" title="Thinking">🤔</button>
+              <button type="button" onclick="sendReaction('💯')" class="hover:scale-125 transition text-xs" title="100">💯</button>
+            </div>
+          </div>
+          <div id="lcChatMessages" class="flex-1 min-h-[110px] max-h-56 overflow-y-auto studio-scroll rounded-xl bg-slate-950/75 border border-slate-800 p-2 space-y-1.5 text-xs">
+            <div class="text-[11px] text-slate-500 text-center py-4">Say hi or send a reaction!</div>
+          </div>
+          <div class="flex items-center gap-1 px-0.5 overflow-x-auto">
+            <button type="button" onclick="insertChatEmoji('😀')" class="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-xs">😀</button>
+            <button type="button" onclick="insertChatEmoji('🙌')" class="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-xs">🙌</button>
+            <button type="button" onclick="insertChatEmoji('🔥')" class="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-xs">🔥</button>
+            <button type="button" onclick="insertChatEmoji('✅')" class="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-xs">✅</button>
+            <button type="button" onclick="insertChatEmoji('📐')" class="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-xs">📐</button>
+            <button type="button" onclick="insertChatEmoji('π')" class="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-xs font-mono text-sky-300">π</button>
+            <button type="button" onclick="insertChatEmoji('√')" class="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-xs font-mono text-sky-300">√</button>
+          </div>
+          <form id="lcChatForm" class="flex items-center gap-1.5">
+            <input id="lcChatInput" type="text" maxlength="500" placeholder="Type message…" autocomplete="off" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shrink-0">Send</button>
+          </form>
         </div>
       </aside>
 
@@ -448,6 +479,9 @@
       clearInterval(state.dcKeepAlive);
       dc.onopen = () => {
         sendRtcData({ type: 'HELLO', name: state.user?.fullName || (state.isTeacher ? 'Teacher' : 'Student') });
+        if (state.isTeacher) {
+          sendRtcData({ type: 'TOOL_SYNC', tool: state.activeTool, multiCount: state.multiCount });
+        }
         syncRemoteConnectedUI(state.remoteName, !document.getElementById('remoteVideo').classList.contains('hidden'));
         state.dcKeepAlive = setInterval(() => {
           if (state.dc?.readyState === 'open') sendRtcData({ type: 'PING', ts: Date.now() });
@@ -463,6 +497,16 @@
             const rv = document.getElementById('remoteVideo');
             const hasVid = Boolean(rv.srcObject && rv.srcObject.getVideoTracks().some((t) => t.readyState === 'live'));
             syncRemoteConnectedUI(msg.name || 'Partner', hasVid);
+            if (state.isTeacher) {
+              sendRtcData({ type: 'TOOL_SYNC', tool: state.activeTool, multiCount: state.multiCount });
+            }
+          } else if (msg.type === 'TOOL_SYNC' && !state.isTeacher) {
+            applyTeacherToolSync(msg.tool, msg.multiCount);
+          } else if (msg.type === 'CHAT_MSG') {
+            appendChatMessage({ sender: msg.name || state.remoteName, text: msg.text, isSelf: false, ts: msg.ts });
+          } else if (msg.type === 'REACTION') {
+            spawnReaction(msg.emoji || '👍');
+            appendChatMessage({ sender: msg.name || state.remoteName, text: `reacted ${msg.emoji || '👍'}`, isSelf: false, isReaction: true, ts: msg.ts });
           } else if (msg.type === 'MEDIA_PING') {
             const rv = document.getElementById('remoteVideo');
             const hasVid = Boolean(msg.camOn && rv.srcObject && rv.srcObject.getVideoTracks().length);
@@ -561,12 +605,15 @@
       const pollSignal = async () => {
         if (!state.sessionOn || !state.pc) return;
         try {
-          // Student also checks if teacher ended the session
+          // Student also checks if teacher ended the session or switched workspace tool
           if (!state.isTeacher) {
             const mRes = await hub.getMeetState();
             if (mRes.ok && mRes.value?.status === 'ended') {
               exitToLobby('Teacher ended the Live Classroom session.');
               return;
+            }
+            if (mRes.ok && mRes.value?.activeTool) {
+              applyTeacherToolSync(mRes.value.activeTool, mRes.value.multiCount);
             }
           }
 
@@ -636,7 +683,7 @@
       document.getElementById('lcWorkspaceTitle').textContent = meta.title;
       document.getElementById('lcWorkspaceSub').textContent = ctx.roomLabel;
       document.getElementById('lcWorkspacePopOut').href = meta.pop;
-      document.getElementById('lcMultiToggle').classList.toggle('hidden', state.activeTool !== 'multi-boards');
+      document.getElementById('lcMultiToggle').classList.toggle('hidden', !state.isTeacher || state.activeTool !== 'multi-boards');
 
       const body = document.getElementById('lcWorkspaceBody');
       if (state.activeTool === 'multi-boards') {
@@ -663,7 +710,82 @@
       }
     }
 
+    function applyTeacherToolSync(toolId, multiCount) {
+      const nextTool = ['infinite-board', 'multi-boards', 'whiteboard', 'cobrowser'].includes(toolId) ? toolId : 'infinite-board';
+      const nextMulti = Number(multiCount) === 4 ? 4 : 2;
+      if (state.activeTool !== nextTool || state.multiCount !== nextMulti) {
+        state.activeTool = nextTool;
+        state.multiCount = nextMulti;
+        savePersistedSession();
+        renderWorkspace();
+      }
+    }
+
+    function getChatStorageKey() {
+      return `cvms12_lc_chat_${getContext().infRoom}`;
+    }
+
+    function loadChatHistory() {
+      try {
+        const raw = localStorage.getItem(getChatStorageKey());
+        return raw ? JSON.parse(raw) : [];
+      } catch { return []; }
+    }
+
+    function renderChatHistory() {
+      const box = document.getElementById('lcChatMessages');
+      if (!box) return;
+      const list = loadChatHistory();
+      if (!list.length) {
+        box.innerHTML = `<div class="text-[11px] text-slate-500 text-center py-4">Say hi or send a reaction!</div>`;
+        return;
+      }
+      box.innerHTML = list.map((m) => `
+        <div class="flex flex-col ${m.isSelf ? 'items-end' : 'items-start'}">
+          <div class="max-w-[90%] px-2.5 py-1.5 rounded-xl ${m.isReaction ? 'bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[11px]' : (m.isSelf ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100')}">
+            <div class="text-[9px] font-bold opacity-75 mb-0.5">${esc(m.sender)}</div>
+            <div class="break-words leading-snug">${esc(m.text)}</div>
+          </div>
+        </div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function appendChatMessage(entry) {
+      const list = loadChatHistory();
+      list.push({ ...entry, ts: entry.ts || Date.now() });
+      try { localStorage.setItem(getChatStorageKey(), JSON.stringify(list.slice(-100))); } catch {}
+      renderChatHistory();
+    }
+
+    window.insertChatEmoji = function (emoji) {
+      const inp = document.getElementById('lcChatInput');
+      if (!inp) return;
+      inp.value += emoji;
+      inp.focus();
+    };
+
+    window.sendReaction = function (emoji) {
+      const name = state.user?.fullName || (state.isTeacher ? 'Teacher' : 'Student');
+      spawnReaction(emoji);
+      sendRtcData({ type: 'REACTION', emoji, name, ts: Date.now() });
+      appendChatMessage({ sender: `${name} (You)`, text: `reacted ${emoji}`, isSelf: true, isReaction: true });
+    };
+
+    function spawnReaction(emoji) {
+      const el = document.createElement('div');
+      el.textContent = emoji;
+      el.style.cssText = 'position:fixed;bottom:90px;left:140px;font-size:32px;z-index:9999;pointer-events:none;transition:transform 1.2s ease-out,opacity 1.2s ease-out;opacity:1;';
+      document.body.appendChild(el);
+      requestAnimationFrame(() => {
+        el.style.transform = `translate(${Math.round(Math.random() * 80 - 40)}px, -140px) scale(1.4)`;
+        el.style.opacity = '0';
+      });
+      setTimeout(() => el.remove(), 1250);
+    }
+
     function setActiveTool(toolId) {
+      if (!state.isTeacher) return;
       state.activeTool = toolId;
       document.querySelectorAll('.lc-tool-btn').forEach((b) => {
         const active = b.dataset.lcTool === toolId;
@@ -675,6 +797,17 @@
       });
       savePersistedSession();
       renderWorkspace();
+      sendRtcData({ type: 'TOOL_SYNC', tool: state.activeTool, multiCount: state.multiCount });
+      if (state.selectedStudentId) {
+        hub.teacherSaveMeet(state.selectedStudentId, {
+          status: 'live',
+          hostName: state.user?.fullName || 'Teacher',
+          sessionStartedAt: state.sessionStartedAt || Date.now(),
+          activeTool: state.activeTool,
+          multiCount: state.multiCount,
+          updatedAt: Date.now()
+        }).catch(() => {});
+      }
     }
 
     function getPersistKey() {
@@ -723,6 +856,10 @@
       document.getElementById('lcClassroomInterface').classList.remove('hidden');
 
       document.getElementById('lcRoomBadge').textContent = ctx.infRoom;
+      document.getElementById('lcRoomBadge').classList.toggle('hidden', !state.isTeacher);
+      document.getElementById('lcTopToolBar').classList.toggle('hidden', !state.isTeacher);
+      document.getElementById('lcLeftToolsBox').classList.toggle('hidden', !state.isTeacher);
+      document.getElementById('lcWorkspacePopOut').classList.toggle('hidden', !state.isTeacher);
       document.getElementById('lcHeaderSub').textContent = ctx.roomLabel;
       document.getElementById('localNamePill').textContent = `${ctx.name} (You)`;
       document.getElementById('localAvatar').textContent = ctx.name.charAt(0).toUpperCase();
@@ -736,7 +873,9 @@
       state.timerInterval = setInterval(tickTimer, 1000);
 
       savePersistedSession();
-      setActiveTool(state.activeTool);
+      renderChatHistory();
+      if (state.isTeacher) setActiveTool(state.activeTool);
+      else renderWorkspace();
       await initLocalMedia(true, true);
       await startNativeWebRTC();
     }
@@ -800,6 +939,8 @@
         const ses = res.value || null;
         const teacherLive = Boolean(ses && ses.status === 'live');
         if (state.waitingToEnter && teacherLive) {
+          if (ses.activeTool) state.activeTool = ses.activeTool;
+          if (ses.multiCount) state.multiCount = ses.multiCount;
           await enterLiveClassroomUI(ses.sessionStartedAt || Date.now());
           showToast('Teacher entered! Joining Live Classroom…');
           return;
@@ -824,13 +965,25 @@
 
     document.querySelectorAll('.lc-multi-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!state.isTeacher) return;
         state.multiCount = Number(btn.dataset.multi) === 4 ? 4 : 2;
         document.querySelectorAll('.lc-multi-btn').forEach((b) => {
           const active = Number(b.dataset.multi) === state.multiCount;
           b.className = `lc-multi-btn px-2.5 py-1 ${active ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'}`;
         });
-        renderWorkspace();
+        setActiveTool('multi-boards');
       });
+    });
+
+    document.getElementById('lcChatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('lcChatInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      const name = state.user?.fullName || (state.isTeacher ? 'Teacher' : 'Student');
+      inp.value = '';
+      sendRtcData({ type: 'CHAT_MSG', name, text, ts: Date.now() });
+      appendChatMessage({ sender: `${name} (You)`, text, isSelf: true });
     });
 
     document.getElementById('btnWorkspaceFullscreen').addEventListener('click', () => {
@@ -934,6 +1087,8 @@
       try {
         const res = await hub.getMeetState();
         if (res.ok && res.value?.status === 'live') {
+          if (res.value.activeTool) state.activeTool = res.value.activeTool;
+          if (res.value.multiCount) state.multiCount = res.value.multiCount;
           await enterLiveClassroomUI(res.value?.sessionStartedAt || Date.now());
           return;
         }
