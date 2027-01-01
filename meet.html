@@ -1104,7 +1104,13 @@
       const myId = state.role === 'teacher' ? hostPeerId : `mpmeet-v1-${state.room}-${state.uid}`;
       peer = new Peer(myId, { config: { iceServers: getIceServers() } });
 
-      peer.on('open', () => { if (state.role !== 'teacher') connectToTeacherHost(); });
+      peer.on('open', () => {
+        if (state.role !== 'teacher') {
+          connectToTeacherHost();
+          scheduleRetry();
+        }
+        try { if (bc) bc.postMessage({ type: 'HELLO', uid: state.uid, name: state.name, role: state.role, muted: !state.micOn, handRaised: state.handRaised, screen: state.screenOn }); } catch {}
+      });
       peer.on('connection', (conn) => attachDataConn(conn));
       peer.on('call', (call) => {
         if (mediaCall && mediaCall !== call) { try { mediaCall.close(); } catch {} }
@@ -1117,9 +1123,16 @@
       });
       peer.on('error', (err) => {
         if (err.type === 'unavailable-id') {
+          if (state.role === 'teacher') {
+            setCallConn('waiting', 'Reclaiming room host…');
+            setTimeout(() => {
+              if (state.inCall && state.role === 'teacher') startSignaling();
+            }, 2000);
+            return;
+          }
           try { peer.destroy(); } catch {}
           peer = new Peer(`mpmeet-v1-${state.room}-${state.uid}-${Math.random().toString(36).slice(2, 5)}`, { config: { iceServers: getIceServers() } });
-          peer.on('open', () => { if (state.role !== 'teacher') connectToTeacherHost(); });
+          peer.on('open', () => { connectToTeacherHost(); scheduleRetry(); });
           peer.on('connection', (conn) => attachDataConn(conn));
           peer.on('call', (call) => {
             if (mediaCall && mediaCall !== call) { try { mediaCall.close(); } catch {} }
@@ -1319,6 +1332,9 @@
     function syncRemoteUI() {
       $('remoteNameTag').textContent = state.remoteName;
       $('remoteAvatar').textContent = (state.remoteName || '?').charAt(0).toUpperCase();
+      if ($('remoteWaitText') && state.remoteName && state.remoteName !== 'Partner') {
+        $('remoteWaitText').textContent = `${state.remoteName} connected`;
+      }
       $('remoteMuteIcon').classList.toggle('hidden', !state.remoteMuted);
       $('remoteHandBadge').classList.toggle('hidden', !state.remoteHandRaised);
       $('remoteTile').classList.toggle('hand-up', state.remoteHandRaised);
@@ -1701,13 +1717,15 @@
     });
 
     // Boot
-    syncIdentityUI();
-    renderBgPickers();
-    initLocalMedia();
-    emitParent('MEET_READY');
-    if (params.get('autoJoin') === '1') {
-      joinSession();
-    }
+    (async () => {
+      syncIdentityUI();
+      renderBgPickers();
+      await Promise.race([initLocalMedia(), new Promise((r) => setTimeout(r, 2000))]);
+      emitParent('MEET_READY');
+      if (params.get('autoJoin') === '1') {
+        joinSession();
+      }
+    })();
   </script>
 </body>
 </html>
