@@ -1935,7 +1935,7 @@
           <div class="drag-handle w-full h-5 cursor-grab active:cursor-grabbing flex items-center justify-between ${isText ? 'opacity-0 group-hover:opacity-100 bg-white/90 rounded-lg px-1.5 shadow-xs' : 'opacity-75 group-hover:opacity-100'} transition-opacity -mt-1 mb-1">
             <div class="flex items-center gap-0.5">
               <button type="button" class="btn-note-fdown w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Decrease Text Size">−</button>
-              <span class="text-[10px] font-mono font-bold text-slate-700 px-1">${fSize}</span>
+              <span class="note-fsize-label text-[10px] font-mono font-bold text-slate-700 px-1">${fSize}</span>
               <button type="button" class="btn-note-fup w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Increase Text Size">+</button>
             </div>
             <button class="btn-delete-item text-slate-600 hover:text-rose-600 text-xs font-bold px-1" title="Remove">×</button>
@@ -1954,7 +1954,10 @@
           const idx = TEXT_SIZES.findIndex((s) => s >= cur);
           const nextIdx = Math.max(0, Math.min(TEXT_SIZES.length - 1, (idx === -1 ? 2 : idx) + delta));
           targetItem.fontSize = TEXT_SIZES[nextIdx];
-          renderBoardItem(targetItem);
+          const taEl = el.querySelector('.sticky-textarea');
+          const lblEl = el.querySelector('.note-fsize-label');
+          if (taEl) taEl.style.fontSize = `${targetItem.fontSize}px`;
+          if (lblEl) lblEl.textContent = String(targetItem.fontSize);
           persistItemUpsert(targetItem);
         };
         el.querySelector('.btn-note-fdown')?.addEventListener('click', (e) => { e.stopPropagation(); stepSize(-1); });
@@ -2019,7 +2022,7 @@
       let startX = 0, startY = 0, origX = 0, origY = 0, origW = 0, origH = 0;
 
       el.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('.btn-delete-item')) return;
+        if (e.target.closest('button')) return;
         if (e.target.tagName === 'TEXTAREA' && !e.target.closest('.drag-handle')) return;
         if (!canCurrentUserEdit()) return;
 
