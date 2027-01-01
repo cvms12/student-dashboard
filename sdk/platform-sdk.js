@@ -513,6 +513,8 @@
 
     // Per-student 1-on-1 CoBrowser session control (teacher initiates/closes; student auto-syncs)
     getCoBrowserState: () => apiFetch('/api/state/cobrowser/session'),
+    saveCoBrowserStudentEvents: (value) =>
+      apiFetch('/api/state/cobrowser/student_events', { method: 'PUT', body: { value, appId: 'cobrowser' } }),
     teacherGetCoBrowser: (studentId) =>
       apiFetch(`/api/teacher/cobrowser/${encodeURIComponent(studentId)}`),
     teacherSaveCoBrowser: (studentId, value) =>

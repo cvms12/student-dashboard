@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Classroom — Student's Mathipie</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="./sdk/platform-sdk.js?v=20261231lc6"></script>
+  <script src="./sdk/platform-sdk.js?v=20270101lc7"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -652,6 +652,22 @@
             }
           }
 
+          if (state.isTeacher && state.activeTool === 'cobrowser' && state.cbFrameReady && state.selectedStudentId) {
+            try {
+              const cbRes = await hub.teacherGetCoBrowser(state.selectedStudentId);
+              if (cbRes.ok && cbRes.studentEvents && Array.isArray(cbRes.studentEvents.packets)) {
+                const unseen = cbRes.studentEvents.packets.filter((p) => Number(p.ts || 0) > Number(state.lastCbStudentCloudTs || 0));
+                const cbFrame = document.getElementById('lcCoBrowserFrame');
+                if (unseen.length && cbFrame && cbFrame.contentWindow) {
+                  state.lastCbStudentCloudTs = Math.max(...unseen.map((p) => Number(p.ts || 0)));
+                  cbFrame.contentWindow.postMessage({ type: 'LC_RTC_STATUS', connected: true }, '*');
+                  unseen.forEach((p) => {
+                    if (p.packet) cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: p.packet }, '*');
+                  });
+                }
+              }
+            } catch {}
+          }
           const res = await hub.getLiveClassroomSignal(ctx.targetSid);
           if (!res.ok) return;
 
@@ -792,6 +808,22 @@
           } else {
             clearTimeout(state._cbCloudScrollTimer);
             saveNow();
+          }
+        } else if (!state.isTeacher && (!state.dataChannel || state.dataChannel.readyState !== 'open') && ['INNER_EVENT', 'CURSOR', 'COPLAY', 'WB_SEG', 'WB_CLEAR', 'DOC_TEXT', 'ANNO_SEG', 'ANNO_CLEAR'].includes(msg.packet.type)) {
+          const ts = Date.now();
+          state.cbStudentQueue = state.cbStudentQueue || [];
+          const lastTs = state.cbStudentQueue.length ? state.cbStudentQueue[state.cbStudentQueue.length - 1].ts : 0;
+          const pktTs = ts > lastTs ? ts : lastTs + 1;
+          state.cbStudentQueue.push({ ts: pktTs, packet: msg.packet });
+          if (state.cbStudentQueue.length > 20) state.cbStudentQueue = state.cbStudentQueue.slice(-20);
+          const saveStu = () => hub.saveCoBrowserStudentEvents({ packets: state.cbStudentQueue, updatedAt: pktTs }).catch(() => {});
+          const isScrollOrCursor = (msg.packet.type === 'INNER_EVENT' && ['scroll', 'el_scroll'].includes(msg.packet.ev?.kind)) || msg.packet.type === 'CURSOR';
+          if (isScrollOrCursor) {
+            clearTimeout(state._cbStudentCloudTimer);
+            state._cbStudentCloudTimer = setTimeout(saveStu, 120);
+          } else {
+            clearTimeout(state._cbStudentCloudTimer);
+            saveStu();
           }
         }
       }
