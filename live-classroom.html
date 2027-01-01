@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Classroom — Student's Mathipie</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./sdk/platform-sdk.js?v=20261227h"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- ====================================================================== -->
+  <!-- 1. LOBBY / JOIN GATE (Visible first; Classroom hidden until joined)    -->
+  <!-- ====================================================================== -->
+  <div id="lcLobbyScreen" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 overflow-y-auto">
+    <div class="w-full max-w-lg bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center text-xl shadow-lg">🖥️</div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">Mathipie Live Classroom</h1>
+            <p id="lobbyUserSubtitle" class="text-xs text-slate-400">Checking your login…</p>
+          </div>
+        </div>
+        <a href="./index.html" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">← Dashboard</a>
+      </div>
+
+      <!-- Not Logged In State -->
+      <div id="lobbyAuthError" class="hidden p-4 rounded-2xl bg-rose-950/50 border border-rose-800/70 text-center space-y-3">
+        <div class="text-sm font-bold text-rose-200">Please Sign In to Mathipie First</div>
+        <p class="text-xs text-rose-300/80">Your Live Classroom uses your Mathipie Student/Teacher account automatically.</p>
+        <a href="./index.html" class="inline-block px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Go to Mathipie Sign In →</a>
+      </div>
+
+      <!-- Teacher Setup -->
+      <div id="lobbyTeacherBox" class="hidden space-y-4">
+        <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/70 space-y-3">
+          <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider">Select Student for 1-on-1 Live Classroom</label>
+          <input id="lobbyStudentSearch" type="text" placeholder="Search student name, roll no, or email…" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500" />
+          <select id="lobbyStudentSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"></select>
+        </div>
+        <button id="btnTeacherEnter" type="button" class="w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2">
+          <span>Enter &amp; Start Live Classroom</span>
+          <span>→</span>
+        </button>
+      </div>
+
+      <!-- Student Waiting / Join Gate -->
+      <div id="lobbyStudentBox" class="hidden space-y-4">
+        <div id="studentGateStatusCard" class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/70 space-y-2">
+          <div class="flex items-center gap-2">
+            <span id="studentGateDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <span id="studentGateTitle" class="text-sm font-bold text-white">Ready to Join Live Classroom</span>
+          </div>
+          <p id="studentGateDesc" class="text-xs text-slate-400 leading-relaxed">
+            Click <b>Join Session</b> below. Once your teacher enters the classroom, you will enter automatically.
+          </p>
+        </div>
+
+        <button id="btnStudentJoin" type="button" class="w-full py-3 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2">
+          <span id="btnStudentJoinText">Join Session</span>
+          <span>→</span>
+        </button>
+
+        <button id="btnStudentCancelWait" type="button" class="hidden w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition">
+          Cancel Waiting
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- 2. LIVE CLASSROOM INTERFACE (Hidden until Teacher enters & joined)     -->
+  <!-- ====================================================================== -->
+  <div id="lcClassroomInterface" class="hidden flex-1 flex flex-col lg:flex-row gap-2.5 p-2.5 h-screen w-screen overflow-hidden bg-slate-950">
+
+    <!-- Left Small Panel: Tools, Options & Video/Audio -->
+    <aside class="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-2.5 bg-slate-900 border border-slate-800 rounded-2xl p-3 overflow-y-auto">
+      <!-- Session Status + Leave / End -->
+      <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            SESSION ON (LIVE)
+          </span>
+          <span id="lcRoomBadge" class="text-[10px] font-mono text-slate-400">—</span>
+        </div>
+        <div id="lcParticipantLabel" class="text-xs font-bold text-white truncate">—</div>
+        <button id="btnLeaveOrEndSession" type="button" class="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold transition shadow-md">
+          Leave Session
+        </button>
+      </div>
+
+      <!-- Workspace Tools -->
+      <div class="space-y-1.5">
+        <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace Tools</div>
+        <div class="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
+          <button type="button" data-lc-tool="infinite-board" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-indigo-950/60 border-indigo-400 text-indigo-100">
+            <span class="text-base shrink-0">♾️</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">Infinite Board</div>
+              <div class="text-[10px] text-slate-400 truncate">Default • Scroll &amp; paste images</div>
+            </div>
+          </button>
+          <button type="button" data-lc-tool="multi-boards" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800">
+            <span class="text-base shrink-0">🗂️</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">Multi Boards</div>
+              <div class="text-[10px] text-slate-400 truncate">2 or 4 side-by-side boards</div>
+            </div>
+          </button>
+          <button type="button" data-lc-tool="whiteboard" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800">
+            <span class="text-base shrink-0">🎨</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">Whiteboard</div>
+              <div class="text-[10px] text-slate-400 truncate">1:1 EduBoard synced</div>
+            </div>
+          </button>
+          <button type="button" data-lc-tool="cobrowser" class="lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800">
+            <span class="text-base shrink-0">🌐</span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">CoBrowser</div>
+              <div class="text-[10px] text-slate-400 truncate">Shared live browser</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Video / Audio & Students -->
+      <div class="flex-1 min-h-[260px] flex flex-col gap-1.5">
+        <div class="px-1 flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Video / Audio &amp; Students</span>
+          <a id="lcMeetPopOut" href="./meet.html" target="_blank" rel="noopener" class="text-[10px] font-bold text-indigo-400 hover:underline">Pop Out ↗</a>
+        </div>
+        <div class="flex-1 min-h-[240px] rounded-xl overflow-hidden border border-slate-800 bg-black">
+          <iframe id="lcMeetFrame" class="w-full h-full border-0" allow="camera; microphone; display-capture; autoplay; clipboard-write; fullscreen"></iframe>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Big Workspace (Infinite Board Default + Fullscreen) -->
+    <main id="lcWorkspaceWrap" class="flex-1 min-w-0 flex flex-col bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+      <div class="px-3.5 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="lcWorkspaceIcon" class="text-base">♾️</span>
+          <div class="min-w-0">
+            <div id="lcWorkspaceTitle" class="text-xs font-extrabold text-white truncate">Infinite Board — Workspace</div>
+            <div id="lcWorkspaceSub" class="text-[11px] text-slate-400 truncate">—</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="lcMultiToggle" class="hidden inline-flex rounded-lg border border-slate-700 overflow-hidden text-[11px] font-bold">
+            <button type="button" data-multi="2" class="lc-multi-btn px-2.5 py-1 bg-indigo-600 text-white">2 Boards</button>
+            <button type="button" data-multi="4" class="lc-multi-btn px-2.5 py-1 bg-slate-800 text-slate-300">4 Boards</button>
+          </div>
+          <button id="btnWorkspaceFullscreen" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition flex items-center gap-1">⛶ <span>Full Screen</span></button>
+          <a id="lcWorkspacePopOut" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Pop Out ↗</a>
+        </div>
+      </div>
+      <div id="lcWorkspaceBody" class="flex-1 min-h-0 relative bg-[#faf9f5]"></div>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="lcToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-slate-900/95 border border-slate-700 text-white text-xs font-bold shadow-xl"></div>
+
+  <script>
+    const hub = window.CVMS12Hub;
+    const COBROWSER_URL = 'https://cvms12.github.io/cobrowser/';
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const state = {
+      user: null,
+      isTeacher: false,
+      students: [],
+      selectedStudentId: '',
+      waitingToEnter: false,
+      sessionOn: false,
+      activeTool: 'infinite-board',
+      multiCount: 2,
+      pollTimer: null
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('lcToast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    const getWhiteboardRoom = (sid) => `mp-${String(sid || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)}`;
+    const getMeetRoom = (sid) => `mpmeet-${String(sid || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30)}`;
+    const getCoBrowserRoom = (sid) => `MPCB-${String(sid || 'guest').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}`;
+
+    function getContext() {
+      const u = state.user || {};
+      const activeStudent = state.isTeacher ? state.students.find((s) => s.student_id === state.selectedStudentId) : null;
+      const targetSid = state.isTeacher ? (activeStudent?.student_id || '') : u.id;
+      const roomBase = String(targetSid || 'guest').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'ROOM1';
+      const infRoom = `LC${roomBase}`;
+      const wbRoom = getWhiteboardRoom(targetSid);
+      const cbRoom = getCoBrowserRoom(targetSid);
+      const meetRoom = getMeetRoom(targetSid);
+      const roomLabel = state.isTeacher && activeStudent ? `${activeStudent.full_name}` : `${u.fullName || 'Student'} ↔ Teacher`;
+      const role = state.isTeacher ? 'teacher' : 'student';
+      const name = u.fullName || (state.isTeacher ? 'Teacher' : 'Student');
+      const uid = u.id || 'u_local';
+
+      const buildInfUrl = (suffix = '') => {
+        const url = new URL('./infinite-board.html', location.href);
+        url.searchParams.set('room', suffix ? `${infRoom}-${suffix}` : infRoom);
+        url.searchParams.set('title', `${roomLabel}${suffix ? ` (${suffix})` : ''}`);
+        url.searchParams.set('role', role);
+        url.searchParams.set('name', name);
+        url.searchParams.set('uid', uid);
+        url.searchParams.set('autoJoin', '1');
+        url.searchParams.set('embed', '1');
+        return url.toString();
+      };
+
+      const wbUrl = new URL('./eduboard.html', location.href);
+      wbUrl.searchParams.set('room', wbRoom);
+      wbUrl.searchParams.set('roomLabel', roomLabel);
+      wbUrl.searchParams.set('role', role);
+      wbUrl.searchParams.set('name', name);
+      wbUrl.searchParams.set('uid', uid);
+      wbUrl.searchParams.set('theme', 'dark');
+
+      const cbUrl = new URL(COBROWSER_URL);
+      cbUrl.searchParams.set('room', cbRoom);
+      cbUrl.searchParams.set('role', role);
+      cbUrl.searchParams.set('name', name);
+      cbUrl.searchParams.set('autoJoin', '1');
+
+      const meetUrl = new URL('./meet.html', location.href);
+      meetUrl.searchParams.set('room', meetRoom);
+      meetUrl.searchParams.set('wbRoom', wbRoom);
+      meetUrl.searchParams.set('cbRoom', cbRoom);
+      meetUrl.searchParams.set('roomLabel', roomLabel);
+      meetUrl.searchParams.set('role', role);
+      meetUrl.searchParams.set('name', name);
+      meetUrl.searchParams.set('uid', uid);
+
+      return { targetSid, infRoom, wbRoom, cbRoom, meetRoom, roomLabel, buildInfUrl, wbUrl: wbUrl.toString(), cbUrl: cbUrl.toString(), meetUrl: meetUrl.toString() };
+    }
+
+    function renderWorkspace() {
+      const ctx = getContext();
+      const toolMeta = {
+        'infinite-board': { icon: '♾️', title: 'Infinite Board — Workspace', pop: ctx.buildInfUrl() },
+        'multi-boards': { icon: '🗂️', title: `Multi Boards (${state.multiCount}x) — Workspace`, pop: ctx.buildInfUrl('B1') },
+        whiteboard: { icon: '🎨', title: 'Whiteboard (EduBoard) — Workspace', pop: ctx.wbUrl },
+        cobrowser: { icon: '🌐', title: 'CoBrowser Live — Workspace', pop: ctx.cbUrl }
+      };
+      const meta = toolMeta[state.activeTool] || toolMeta['infinite-board'];
+      document.getElementById('lcWorkspaceIcon').textContent = meta.icon;
+      document.getElementById('lcWorkspaceTitle').textContent = meta.title;
+      document.getElementById('lcWorkspaceSub').textContent = ctx.roomLabel;
+      document.getElementById('lcWorkspacePopOut').href = meta.pop;
+      document.getElementById('lcMultiToggle').classList.toggle('hidden', state.activeTool !== 'multi-boards');
+
+      const body = document.getElementById('lcWorkspaceBody');
+      if (state.activeTool === 'multi-boards') {
+        const count = state.multiCount === 4 ? 4 : 2;
+        const gridCols = count === 4 ? 'grid-cols-1 md:grid-cols-2 grid-rows-2' : 'grid-cols-1 md:grid-cols-2';
+        body.innerHTML = `
+          <div class="w-full h-full grid ${gridCols} gap-2 p-2 bg-slate-950">
+            ${Array.from({ length: count }, (_, i) => `
+              <div class="relative rounded-xl overflow-hidden border border-slate-800 bg-[#faf9f5] flex flex-col">
+                <div class="px-2.5 py-1 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-200">
+                  <span>Board ${i + 1}</span>
+                  <a href="${esc(ctx.buildInfUrl('B' + (i + 1)))}" target="_blank" rel="noopener" class="text-indigo-400 hover:underline">Pop Out ↗</a>
+                </div>
+                <iframe src="${esc(ctx.buildInfUrl('B' + (i + 1)))}" class="w-full flex-1 border-0" allow="camera; microphone; clipboard-read; clipboard-write; fullscreen"></iframe>
+              </div>
+            `).join('')}
+          </div>`;
+      } else if (state.activeTool === 'whiteboard') {
+        body.innerHTML = `<iframe src="${esc(ctx.wbUrl)}" class="w-full h-full border-0 bg-slate-950" allow="fullscreen"></iframe>`;
+      } else if (state.activeTool === 'cobrowser') {
+        body.innerHTML = `<iframe src="${esc(ctx.cbUrl)}" class="w-full h-full border-0 bg-slate-950" allow="camera; microphone; display-capture; fullscreen"></iframe>`;
+      } else {
+        body.innerHTML = `<iframe src="${esc(ctx.buildInfUrl())}" class="w-full h-full border-0 bg-[#faf9f5]" allow="camera; microphone; clipboard-read; clipboard-write; fullscreen"></iframe>`;
+      }
+    }
+
+    function enterLiveClassroomUI() {
+      state.sessionOn = true;
+      state.waitingToEnter = false;
+      const ctx = getContext();
+
+      document.getElementById('lcLobbyScreen').classList.add('hidden');
+      document.getElementById('lcClassroomInterface').classList.remove('hidden');
+
+      document.getElementById('lcRoomBadge').textContent = ctx.infRoom;
+      document.getElementById('lcParticipantLabel').textContent = ctx.roomLabel;
+      document.getElementById('btnLeaveOrEndSession').textContent = state.isTeacher ? 'End Session (Teacher)' : 'Leave Session';
+      document.getElementById('lcMeetPopOut').href = ctx.meetUrl;
+      document.getElementById('lcMeetFrame').src = ctx.meetUrl;
+
+      renderWorkspace();
+    }
+
+    function exitToLobby(reasonMsg) {
+      state.sessionOn = false;
+      state.waitingToEnter = false;
+      document.getElementById('lcMeetFrame').src = 'about:blank';
+      document.getElementById('lcWorkspaceBody').innerHTML = '';
+      document.getElementById('lcClassroomInterface').classList.add('hidden');
+      document.getElementById('lcLobbyScreen').classList.remove('hidden');
+      updateStudentLobbyUI(false);
+      if (reasonMsg) showToast(reasonMsg);
+    }
+
+    function updateStudentLobbyUI(teacherLive) {
+      const dot = document.getElementById('studentGateDot');
+      const title = document.getElementById('studentGateTitle');
+      const desc = document.getElementById('studentGateDesc');
+      const joinBtn = document.getElementById('btnStudentJoin');
+      const joinText = document.getElementById('btnStudentJoinText');
+      const cancelBtn = document.getElementById('btnStudentCancelWait');
+
+      if (state.waitingToEnter && !teacherLive) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping';
+        title.textContent = 'Waiting for Teacher to Enter…';
+        desc.textContent = 'You are in the queue. The Live Classroom will open automatically as soon as your teacher enters.';
+        joinBtn.classList.add('hidden');
+        cancelBtn.classList.remove('hidden');
+      } else if (teacherLive) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        title.textContent = 'Teacher is Inside Live Classroom!';
+        desc.textContent = 'Click Join Session to enter the Live Classroom immediately.';
+        joinText.textContent = 'Join Live Classroom Now';
+        joinBtn.className = 'w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2';
+        joinBtn.classList.remove('hidden');
+        cancelBtn.classList.add('hidden');
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+        title.textContent = 'Ready to Join Live Classroom';
+        desc.innerHTML = 'Click <b>Join Session</b> below. Once your teacher enters the classroom, you will enter automatically.';
+        joinText.textContent = 'Join Session';
+        joinBtn.className = 'w-full py-3 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2';
+        joinBtn.classList.remove('hidden');
+        cancelBtn.classList.add('hidden');
+      }
+    }
+
+    async function pollStudentSessionState() {
+      if (state.isTeacher) return;
+      try {
+        const res = await hub.getMeetState();
+        if (!res.ok) return;
+        const ses = res.value || null;
+        const teacherLive = Boolean(ses && ses.status === 'live');
+        const teacherEnded = Boolean(ses && ses.status === 'ended');
+
+        if (state.sessionOn) {
+          // Stay ON unless Teacher explicitly ended the session (or student clicked Leave)
+          if (teacherEnded) {
+            exitToLobby('Teacher ended the Live Classroom session.');
+          }
+          return;
+        }
+
+        if (state.waitingToEnter && teacherLive) {
+          enterLiveClassroomUI();
+          showToast('Teacher entered! Joining Live Classroom…');
+          return;
+        }
+
+        updateStudentLobbyUI(teacherLive);
+      } catch {}
+    }
+
+    function renderTeacherStudentOptions(q = '') {
+      const sel = document.getElementById('lobbyStudentSelect');
+      const ql = q.trim().toLowerCase();
+      const filtered = state.students.filter((s) => !ql || `${s.full_name} ${s.roll_no || ''} ${s.email || ''}`.toLowerCase().includes(ql));
+      const list = filtered.length ? filtered : state.students;
+      if (!state.selectedStudentId && list[0]) state.selectedStudentId = list[0].student_id;
+      sel.innerHTML = list.map((s) => `<option value="${esc(s.student_id)}" ${s.student_id === state.selectedStudentId ? 'selected' : ''}>${s.meet_live ? '● ' : ''}${esc(s.full_name)}${s.roll_no ? ` (${esc(s.roll_no)})` : ''}</option>`).join('');
+    }
+
+    // Tool switching
+    document.querySelectorAll('.lc-tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeTool = btn.dataset.lcTool;
+        document.querySelectorAll('.lc-tool-btn').forEach((b) => {
+          const active = b.dataset.lcTool === state.activeTool;
+          b.className = `lc-tool-btn w-full text-left px-2.5 py-2 rounded-xl border transition flex items-center gap-2.5 ${active ? 'bg-indigo-950/60 border-indigo-400 text-indigo-100' : 'bg-slate-800/50 border-slate-700/70 text-slate-200 hover:bg-slate-800'}`;
+        });
+        renderWorkspace();
+      });
+    });
+
+    document.querySelectorAll('.lc-multi-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.multiCount = Number(btn.dataset.multi) === 4 ? 4 : 2;
+        document.querySelectorAll('.lc-multi-btn').forEach((b) => {
+          const active = Number(b.dataset.multi) === state.multiCount;
+          b.className = `lc-multi-btn px-2.5 py-1 ${active ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'}`;
+        });
+        renderWorkspace();
+      });
+    });
+
+    document.getElementById('btnWorkspaceFullscreen').addEventListener('click', () => {
+      const wrap = document.getElementById('lcWorkspaceWrap');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+    });
+
+    document.getElementById('btnLeaveOrEndSession').addEventListener('click', async () => {
+      if (state.isTeacher && state.selectedStudentId) {
+        try {
+          await hub.teacherSaveMeet(state.selectedStudentId, {
+            status: 'ended',
+            hostName: state.user?.fullName || 'Teacher',
+            updatedAt: Date.now()
+          });
+        } catch {}
+        exitToLobby('Live Classroom session ended.');
+      } else {
+        exitToLobby('You left the Live Classroom.');
+      }
+    });
+
+    document.getElementById('btnTeacherEnter').addEventListener('click', async () => {
+      state.selectedStudentId = document.getElementById('lobbyStudentSelect').value;
+      if (!state.selectedStudentId) return showToast('Please select a student first.');
+      try {
+        await hub.teacherSaveMeet(state.selectedStudentId, {
+          status: 'live',
+          hostName: state.user?.fullName || 'Teacher',
+          updatedAt: Date.now()
+        });
+      } catch {}
+      enterLiveClassroomUI();
+    });
+
+    document.getElementById('btnStudentJoin').addEventListener('click', async () => {
+      state.waitingToEnter = true;
+      try {
+        const res = await hub.getMeetState();
+        const ses = res.ok ? res.value : null;
+        if (ses && ses.status === 'live') {
+          enterLiveClassroomUI();
+          return;
+        }
+      } catch {}
+      updateStudentLobbyUI(false);
+    });
+
+    document.getElementById('btnStudentCancelWait').addEventListener('click', () => {
+      state.waitingToEnter = false;
+      updateStudentLobbyUI(false);
+    });
+
+    document.getElementById('lobbyStudentSearch').addEventListener('input', (e) => {
+      renderTeacherStudentOptions(e.target.value);
+    });
+    document.getElementById('lobbyStudentSelect').addEventListener('change', (e) => {
+      state.selectedStudentId = e.target.value;
+    });
+
+    window.addEventListener('message', async (event) => {
+      if (event.origin !== location.origin) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      const meetFrame = document.getElementById('lcMeetFrame');
+      if (!meetFrame || event.source !== meetFrame.contentWindow) return;
+
+      if (msg.type === 'MEET_OPEN_WHITEBOARD') {
+        document.querySelector('[data-lc-tool="whiteboard"]')?.click();
+      } else if (msg.type === 'MEET_ATTENDANCE_TICK' && !state.isTeacher) {
+        try { await hub.meetHeartbeat(msg.deltaSec || 30); } catch {}
+      } else if (msg.type === 'MEET_SESSION_STATUS' && msg.status === 'ended') {
+        if (state.isTeacher && state.selectedStudentId) {
+          try {
+            await hub.teacherSaveMeet(state.selectedStudentId, { status: 'ended', hostName: state.user?.fullName || 'Teacher', updatedAt: Date.now() });
+          } catch {}
+        }
+        exitToLobby('Session ended.');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (!hub || !hub.isAuthenticated()) {
+        document.getElementById('lobbyUserSubtitle').textContent = 'Not signed in';
+        document.getElementById('lobbyAuthError').classList.remove('hidden');
+        return;
+      }
+
+      state.user = hub.getUser() || {};
+      state.isTeacher = hub.isTeacher();
+      document.getElementById('lobbyUserSubtitle').textContent = `${state.user.fullName || state.user.email} (${state.isTeacher ? 'Teacher' : 'Student'})`;
+
+      if (state.isTeacher) {
+        document.getElementById('lobbyTeacherBox').classList.remove('hidden');
+        try {
+          const ov = await hub.teacherOverview();
+          if (ov.ok) state.students = ov.students || [];
+        } catch {}
+        renderTeacherStudentOptions();
+      } else {
+        document.getElementById('lobbyStudentBox').classList.remove('hidden');
+        await pollStudentSessionState();
+        state.pollTimer = setInterval(pollStudentSessionState, 3000);
+      }
+    });
+  </script>
+</body>
+</html>
