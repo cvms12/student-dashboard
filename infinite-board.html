@@ -372,6 +372,9 @@
             <rect x="4" y="4" width="16" height="16" rx="2" />
           </svg>
         </button>
+        <button id="btnAddText" title="Add Text Box (T)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all font-serif font-extrabold text-sm leading-none">
+          T
+        </button>
         <button id="btnAddSticky" title="Add Sticky Note (S)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-all">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -418,12 +421,28 @@
       </div>
 
       <!-- Shape Selector Sub-Palette (shown when Shape tool active) -->
-      <div id="shapePalette" class="hidden glass-panel rounded-2xl p-1.5 flex flex-col items-center gap-1">
-        <button data-shape="line" title="Line" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">╱</button>
-        <button data-shape="arrow" title="Arrow" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">↗</button>
-        <button data-shape="rect" title="Rectangle" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold bg-blue-50 text-blue-600">▭</button>
-        <button data-shape="circle" title="Circle / Ellipse" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">◯</button>
-        <button data-shape="triangle" title="Triangle" class="shape-btn w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">△</button>
+      <div id="shapePalette" class="hidden glass-panel rounded-2xl p-1.5 w-[74px]">
+        <div class="text-[9px] font-bold text-slate-400 uppercase text-center mb-1">2D</div>
+        <div class="grid grid-cols-2 gap-1 mb-1.5">
+          <button data-shape="line" title="Line" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">╱</button>
+          <button data-shape="arrow" title="Arrow" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">↗</button>
+          <button data-shape="rect" title="Rectangle" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold bg-blue-50 text-blue-600">▭</button>
+          <button data-shape="circle" title="Circle / Ellipse" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">◯</button>
+          <button data-shape="triangle" title="Triangle" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">△</button>
+          <button data-shape="right_triangle" title="Right Triangle" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">⊿</button>
+          <button data-shape="diamond" title="Diamond / Rhombus" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">◇</button>
+          <button data-shape="pentagon" title="Pentagon" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">⬠</button>
+          <button data-shape="hexagon" title="Hexagon" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">⬡</button>
+          <button data-shape="star" title="Star" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold hover:bg-slate-100 text-slate-700">☆</button>
+        </div>
+        <div class="text-[9px] font-bold text-slate-400 uppercase text-center mb-1 border-t border-slate-200 pt-1">3D</div>
+        <div class="grid grid-cols-2 gap-1">
+          <button data-shape="cube" title="3D Cube / Cuboid" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold hover:bg-slate-100 text-slate-700">🧊</button>
+          <button data-shape="cylinder" title="3D Cylinder" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold hover:bg-slate-100 text-slate-700">⌭</button>
+          <button data-shape="cone" title="3D Cone" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold hover:bg-slate-100 text-slate-700">▲</button>
+          <button data-shape="pyramid" title="3D Pyramid" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold hover:bg-slate-100 text-slate-700">🔺</button>
+          <button data-shape="sphere" title="3D Sphere" class="shape-btn w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold hover:bg-slate-100 text-slate-700">🌐</button>
+        </div>
       </div>
     </aside>
 
@@ -1411,6 +1430,103 @@
           context.lineTo(a.x, b.y);
           context.closePath();
           context.stroke();
+        } else if (stroke.shape === 'right_triangle') {
+          context.moveTo(a.x, a.y);
+          context.lineTo(a.x, b.y);
+          context.lineTo(b.x, b.y);
+          context.closePath();
+          context.stroke();
+        } else if (stroke.shape === 'diamond') {
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2;
+          context.moveTo(mx, a.y);
+          context.lineTo(b.x, my);
+          context.lineTo(mx, b.y);
+          context.lineTo(a.x, my);
+          context.closePath();
+          context.stroke();
+        } else if (stroke.shape === 'pentagon' || stroke.shape === 'hexagon') {
+          const sides = stroke.shape === 'pentagon' ? 5 : 6;
+          const cx = (a.x + b.x) / 2;
+          const cy = (a.y + b.y) / 2;
+          const rx = Math.max(4, Math.abs(b.x - a.x) / 2);
+          const ry = Math.max(4, Math.abs(b.y - a.y) / 2);
+          for (let i = 0; i < sides; i++) {
+            const ang = -Math.PI / 2 + (i * 2 * Math.PI) / sides;
+            const px = cx + rx * Math.cos(ang);
+            const py = cy + ry * Math.sin(ang);
+            if (i === 0) context.moveTo(px, py); else context.lineTo(px, py);
+          }
+          context.closePath();
+          context.stroke();
+        } else if (stroke.shape === 'star') {
+          const cx = (a.x + b.x) / 2;
+          const cy = (a.y + b.y) / 2;
+          const rx = Math.max(6, Math.abs(b.x - a.x) / 2);
+          const ry = Math.max(6, Math.abs(b.y - a.y) / 2);
+          for (let i = 0; i < 10; i++) {
+            const rScale = i % 2 === 0 ? 1 : 0.42;
+            const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+            const px = cx + rx * rScale * Math.cos(ang);
+            const py = cy + ry * rScale * Math.sin(ang);
+            if (i === 0) context.moveTo(px, py); else context.lineTo(px, py);
+          }
+          context.closePath();
+          context.stroke();
+        } else if (stroke.shape === 'cube') {
+          const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+          const w = Math.max(12, Math.abs(b.x - a.x)), h = Math.max(12, Math.abs(b.y - a.y));
+          const d = Math.min(w, h) * 0.28;
+          context.strokeRect(x, y + d, w - d, h - d);
+          context.strokeRect(x + d, y, w - d, h - d);
+          context.moveTo(x, y + d); context.lineTo(x + d, y);
+          context.moveTo(x + w - d, y + d); context.lineTo(x + w, y);
+          context.moveTo(x, y + h); context.lineTo(x + d, y + h - d);
+          context.moveTo(x + w - d, y + h); context.lineTo(x + w, y + h - d);
+          context.stroke();
+        } else if (stroke.shape === 'cylinder') {
+          const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+          const w = Math.max(12, Math.abs(b.x - a.x)), h = Math.max(16, Math.abs(b.y - a.y));
+          const rx = w / 2, ry = Math.min(h * 0.18, rx * 0.45);
+          const cx = x + rx;
+          context.ellipse(cx, y + ry, rx, ry, 0, 0, Math.PI * 2);
+          context.moveTo(x, y + ry); context.lineTo(x, y + h - ry);
+          context.moveTo(x + w, y + ry); context.lineTo(x + w, y + h - ry);
+          context.stroke();
+          context.beginPath();
+          context.ellipse(cx, y + h - ry, rx, ry, 0, 0, Math.PI);
+          context.stroke();
+        } else if (stroke.shape === 'cone') {
+          const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+          const w = Math.max(12, Math.abs(b.x - a.x)), h = Math.max(16, Math.abs(b.y - a.y));
+          const rx = w / 2, ry = Math.min(h * 0.18, rx * 0.45), cx = x + rx;
+          context.moveTo(cx, y); context.lineTo(x, y + h - ry);
+          context.moveTo(cx, y); context.lineTo(x + w, y + h - ry);
+          context.stroke();
+          context.beginPath();
+          context.ellipse(cx, y + h - ry, rx, ry, 0, 0, Math.PI * 2);
+          context.stroke();
+        } else if (stroke.shape === 'pyramid') {
+          const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+          const w = Math.max(14, Math.abs(b.x - a.x)), h = Math.max(16, Math.abs(b.y - a.y));
+          const apexX = x + w * 0.5, apexY = y;
+          const b1x = x, b1y = y + h * 0.85;
+          const b2x = x + w * 0.65, b2y = y + h;
+          const b3x = x + w, b3y = y + h * 0.72;
+          context.moveTo(apexX, apexY); context.lineTo(b1x, b1y); context.lineTo(b2x, b2y); context.lineTo(b3x, b3y); context.lineTo(apexX, apexY);
+          context.moveTo(apexX, apexY); context.lineTo(b2x, b2y);
+          context.stroke();
+        } else if (stroke.shape === 'sphere') {
+          const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+          const r = Math.max(8, Math.min(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / 2);
+          context.arc(cx, cy, r, 0, Math.PI * 2);
+          context.stroke();
+          context.beginPath();
+          context.ellipse(cx, cy, r, r * 0.35, 0, 0, Math.PI * 2);
+          context.stroke();
+          context.beginPath();
+          context.ellipse(cx, cy, r * 0.35, r, 0, 0, Math.PI * 2);
+          context.stroke();
         } else if (stroke.shape === 'arrow') {
           const ang = Math.atan2(b.y - a.y, b.x - a.x);
           const head = Math.max(10, stroke.size * 3);
@@ -1495,6 +1611,8 @@
       } else if (e.key === 'v' || e.key === 'V') setTool('select');
       else if (e.key === 'p' || e.key === 'P') setTool('pen');
       else if (e.key === 'e' || e.key === 'E') setTool('eraser');
+      else if (e.key === 'h' || e.key === 'H') setTool('highlighter');
+      else if (e.key === 't' || e.key === 'T') createTextBox();
       else if (e.key === 's' || e.key === 'S') createStickyNote();
     });
 
@@ -1647,6 +1765,26 @@
       }
     }
 
+    function createTextBox(customData = null) {
+      if (!customData && !canCurrentUserEdit()) return;
+      const item = {
+        id: customData?.id || 'txt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: 'text',
+        x: customData?.x ?? (state.camera.x + window.innerWidth * 0.35 + (Math.random() * 30 - 15)),
+        y: customData?.y ?? (state.camera.y + window.innerHeight * 0.32 + (Math.random() * 30 - 15)),
+        width: customData?.width || 240,
+        height: customData?.height || 90,
+        content: customData?.content ?? '',
+        color: customData?.color || state.color || '#1e293b',
+        fontSize: customData?.fontSize || 20,
+        rotation: 0
+      };
+      state.items.push(item);
+      renderBoardItem(item);
+      persistItemUpsert(item);
+      setTimeout(() => document.getElementById(item.id)?.querySelector('.sticky-textarea')?.focus(), 30);
+    }
+
     const STICKY_COLORS = ['#fef08a', '#fbcfe8', '#bae6fd', '#fed7aa', '#bbf7d0'];
     let stickyColorIdx = 0;
 
@@ -1775,37 +1913,48 @@
       el.style.height = `${item.height}px`;
       el.style.transform = `rotate(${item.rotation || 0}deg)`;
 
-      if (item.type === 'sticky') {
-        el.classList.add('sticky-note', 'rounded-xl', 'p-3.5', 'flex', 'flex-col');
-        el.style.backgroundColor = item.bg || '#fef08a';
+      const TEXT_SIZES = [12, 14, 18, 24, 32, 42, 56];
+      if (item.type === 'sticky' || item.type === 'text') {
+        const isText = item.type === 'text';
+        if (isText) {
+          el.classList.add('rounded-xl', 'p-2', 'flex', 'flex-col', 'border', 'border-dashed', 'border-transparent', 'hover:border-blue-400/70', 'bg-transparent');
+          el.style.backgroundColor = 'transparent';
+        } else {
+          el.classList.add('sticky-note', 'rounded-xl', 'p-3.5', 'flex', 'flex-col');
+          el.style.backgroundColor = item.bg || '#fef08a';
+        }
         const existingTa = el.querySelector('.sticky-textarea');
         if (existingTa && document.activeElement === existingTa) return;
-        const fSize = Number(item.fontSize || 14);
+        const fSize = Number(item.fontSize || (isText ? 20 : 14));
+        const tColor = item.color || '#1e293b';
         el.innerHTML = `
-          <div class="drag-handle w-full h-5 cursor-grab active:cursor-grabbing flex items-center justify-between opacity-70 group-hover:opacity-100 transition-opacity -mt-1 mb-1">
+          <div class="drag-handle w-full h-5 cursor-grab active:cursor-grabbing flex items-center justify-between ${isText ? 'opacity-0 group-hover:opacity-100 bg-white/90 rounded-lg px-1.5 shadow-xs' : 'opacity-75 group-hover:opacity-100'} transition-opacity -mt-1 mb-1">
             <div class="flex items-center gap-0.5">
-              ${[14, 18, 24, 32].map((sz, idx) => `<button type="button" data-fsize="${sz}" class="btn-note-fsize px-1 rounded text-[10px] font-bold ${fSize === sz ? 'bg-slate-800 text-white' : 'text-slate-700 hover:bg-black/10'}">${['S','M','L','XL'][idx]}</button>`).join('')}
+              <button type="button" class="btn-note-fdown px-1 rounded text-[10px] font-bold text-slate-700 hover:bg-black/10" title="Smaller Text">A−</button>
+              <span class="text-[10px] font-mono font-bold text-slate-700 px-1">${fSize}</span>
+              <button type="button" class="btn-note-fup px-1 rounded text-[10px] font-bold text-slate-700 hover:bg-black/10" title="Larger Text">A+</button>
             </div>
-            <button class="btn-delete-item text-slate-600 hover:text-rose-600 text-xs font-bold px-1" title="Remove Note">×</button>
+            <button class="btn-delete-item text-slate-600 hover:text-rose-600 text-xs font-bold px-1" title="Remove">×</button>
           </div>
-          <textarea class="sticky-textarea w-full flex-1 bg-transparent resize-none border-none focus:outline-none text-slate-800 leading-snug font-medium" style="font-size:${fSize}px" spellcheck="false">${escapeHtml(item.content)}</textarea>
-          <div class="resize-handle absolute bottom-1 right-1 w-4 h-4 cursor-nwse-resize opacity-70 group-hover:opacity-100 transition-opacity flex items-end justify-end">
+          <textarea placeholder="${isText ? 'Type text here...' : ''}" class="sticky-textarea w-full flex-1 bg-transparent resize-none border-none focus:outline-none leading-snug font-medium" style="font-size:${fSize}px;color:${tColor}" spellcheck="false">${escapeHtml(item.content)}</textarea>
+          <div class="resize-handle absolute bottom-1 right-1 w-4 h-4 cursor-nwse-resize ${isText ? 'opacity-0 group-hover:opacity-100' : 'opacity-70 group-hover:opacity-100'} transition-opacity flex items-end justify-end">
             <span class="w-2.5 h-2.5 border-r-2 border-b-2 border-slate-600 rounded-xs"></span>
           </div>
         `;
 
-        el.querySelectorAll('.btn-note-fsize').forEach((btn) => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (!canCurrentUserEdit()) return;
-            const targetItem = state.items.find((it) => it.id === item.id);
-            if (targetItem) {
-              targetItem.fontSize = Number(btn.dataset.fsize);
-              renderBoardItem(targetItem);
-              persistItemUpsert(targetItem);
-            }
-          });
-        });
+        const stepSize = (delta) => {
+          if (!canCurrentUserEdit()) return;
+          const targetItem = state.items.find((it) => it.id === item.id);
+          if (!targetItem) return;
+          const cur = Number(targetItem.fontSize || (isText ? 20 : 14));
+          const idx = TEXT_SIZES.findIndex((s) => s >= cur);
+          const nextIdx = Math.max(0, Math.min(TEXT_SIZES.length - 1, (idx === -1 ? 2 : idx) + delta));
+          targetItem.fontSize = TEXT_SIZES[nextIdx];
+          renderBoardItem(targetItem);
+          persistItemUpsert(targetItem);
+        };
+        el.querySelector('.btn-note-fdown')?.addEventListener('click', (e) => { e.stopPropagation(); stepSize(-1); });
+        el.querySelector('.btn-note-fup')?.addEventListener('click', (e) => { e.stopPropagation(); stepSize(1); });
 
         const textarea = el.querySelector('.sticky-textarea');
         textarea.addEventListener('input', (e) => {
@@ -2165,6 +2314,7 @@
       });
     });
 
+    document.getElementById('btnAddText')?.addEventListener('click', () => createTextBox());
     document.getElementById('btnAddSticky').addEventListener('click', () => createStickyNote());
 
     const webrtcModal = document.getElementById('webrtcModal');
@@ -2304,28 +2454,32 @@
             sCtx.fillRect(it.x, it.y, it.width, it.height);
             sCtx.strokeRect(it.x, it.y, it.width, it.height);
             sCtx.drawImage(loadedImages[it.id], it.x + 4, it.y + 4, it.width - 8, it.height - 8);
-          } else if (it.type === 'sticky') {
-            sCtx.fillStyle = it.bg || '#fef08a';
-            sCtx.fillRect(it.x, it.y, it.width, it.height);
-            sCtx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
-            sCtx.lineWidth = 1;
-            sCtx.strokeRect(it.x, it.y, it.width, it.height);
+          } else if (it.type === 'sticky' || it.type === 'text') {
+            if (it.type === 'sticky') {
+              sCtx.fillStyle = it.bg || '#fef08a';
+              sCtx.fillRect(it.x, it.y, it.width, it.height);
+              sCtx.strokeStyle = 'rgba(15, 23, 42, 0.12)';
+              sCtx.lineWidth = 1;
+              sCtx.strokeRect(it.x, it.y, it.width, it.height);
+            }
 
-            sCtx.fillStyle = '#1e293b';
-            sCtx.font = `500 ${Number(it.fontSize || 14)}px Inter, sans-serif`;
+            const fSz = Number(it.fontSize || (it.type === 'text' ? 20 : 14));
+            const lineH = Math.round(fSz * 1.25);
+            sCtx.fillStyle = it.color || '#1e293b';
+            sCtx.font = `500 ${fSz}px Inter, sans-serif`;
             const words = String(it.content || '').split(/\s+/);
             let line = '';
-            let textY = it.y + 24;
-            const maxTextW = it.width - 24;
+            let textY = it.y + fSz + 8;
+            const maxTextW = it.width - 20;
             words.forEach((word) => {
               const testLine = line ? `${line} ${word}` : word;
               if (sCtx.measureText(testLine).width > maxTextW && line) {
-                sCtx.fillText(line, it.x + 12, textY);
+                sCtx.fillText(line, it.x + 10, textY);
                 line = word;
-                textY += 18;
+                textY += lineH;
               } else line = testLine;
             });
-            if (line && textY < it.y + it.height - 8) sCtx.fillText(line, it.x + 12, textY);
+            if (line && textY < it.y + it.height + lineH) sCtx.fillText(line, it.x + 10, textY);
           }
           sCtx.restore();
         });
@@ -2359,23 +2513,10 @@
         pdf.setDrawColor(203, 213, 225);
         pdf.line(marginX, headerH - 6, pdfW - marginX, headerH - 6);
 
-        pdf.setFillColor(37, 99, 235);
-        pdf.roundedRect(marginX, 14, 24, 24, 5, 5, 'F');
-        pdf.setTextColor(255, 255, 255);
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(9);
-        pdf.text('ICB', marginX + 4.5, 29);
-
         pdf.setTextColor(15, 23, 42);
         pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(13);
-        pdf.text(lessonTitle, marginX + 32, 25);
-
-        pdf.setTextColor(100, 116, 139);
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(8.5);
-        pdf.text(`Room: ${state.room.code}  •  ${state.user.name} (${state.user.role})`, marginX + 32, 38);
-        pdf.text(`Date: ${dateStr}`, pdfW - marginX, 38, { align: 'right' });
+        pdf.setFontSize(14);
+        pdf.text(lessonTitle, marginX, 30);
 
         const footerTop = pdfH - footerH + 6;
         pdf.setDrawColor(226, 232, 240);
