@@ -412,12 +412,14 @@
         <button data-color="#059669" title="Emerald Green" class="color-swatch w-5 h-5 rounded-full bg-emerald-600 hover:scale-110 transition-transform"></button>
         <button data-color="#d97706" title="Amber Highlighter" class="color-swatch w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform"></button>
         <div class="w-4 h-[1px] bg-slate-200 my-0.5"></div>
-        <button data-size="3" title="Fine Pen" class="size-swatch w-5 h-5 rounded-lg flex items-center justify-center bg-slate-100 text-slate-700">
-          <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-        </button>
-        <button data-size="6" title="Medium Marker" class="size-swatch w-5 h-5 rounded-lg flex items-center justify-center hover:bg-slate-100 text-slate-700">
-          <span class="w-2.5 h-2.5 rounded-full bg-current"></span>
-        </button>
+        <div class="flex flex-col items-center gap-0.5 w-full px-0.5" title="Pen Size (1–10)">
+          <span class="text-[9px] font-bold text-slate-400">PEN <b id="penSizeLabel" class="text-slate-700">3</b></span>
+          <input id="penSizeSlider" type="range" min="1" max="10" value="3" class="w-12 accent-blue-600 cursor-pointer" />
+        </div>
+        <div class="flex flex-col items-center gap-0.5 w-full px-0.5" title="Eraser Size (1–10)">
+          <span class="text-[9px] font-bold text-slate-400">ERS <b id="eraserSizeLabel" class="text-rose-600">4</b></span>
+          <input id="eraserSizeSlider" type="range" min="1" max="10" value="4" class="w-12 accent-rose-500 cursor-pointer" />
+        </div>
       </div>
 
       <!-- Shape Selector Sub-Palette (shown when Shape tool active) -->
@@ -623,7 +625,8 @@
       tool: 'pen',
       shape: 'rect',
       color: '#1e293b',
-      size: 3,
+      size: 4,
+      eraserSize: 4,
       isSpacePanning: false,
       perms: { studentWrite: true, studentScroll: true },
 
@@ -1381,8 +1384,9 @@
       }
 
       if (state.tool === 'eraser' && state.eraserPos) {
+        const erR = Math.max(6, (state.eraserSize || 4) * 5);
         strokeCtx.beginPath();
-        strokeCtx.arc(state.eraserPos.x, state.eraserPos.y, 18, 0, Math.PI * 2);
+        strokeCtx.arc(state.eraserPos.x, state.eraserPos.y, erR, 0, Math.PI * 2);
         strokeCtx.fillStyle = 'rgba(244, 63, 94, 0.12)';
         strokeCtx.fill();
         strokeCtx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
@@ -1744,7 +1748,7 @@
     });
 
     function eraseAtPoint(pt) {
-      const hitRadius = 18;
+      const hitRadius = Math.max(6, (state.eraserSize || 4) * 5);
       const beforeCount = state.strokes.length;
       const removedIds = [];
 
@@ -1913,7 +1917,7 @@
       el.style.height = `${item.height}px`;
       el.style.transform = `rotate(${item.rotation || 0}deg)`;
 
-      const TEXT_SIZES = [12, 14, 18, 24, 32, 42, 56];
+      const TEXT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 38, 44, 52, 60, 72];
       if (item.type === 'sticky' || item.type === 'text') {
         const isText = item.type === 'text';
         if (isText) {
@@ -1930,9 +1934,9 @@
         el.innerHTML = `
           <div class="drag-handle w-full h-5 cursor-grab active:cursor-grabbing flex items-center justify-between ${isText ? 'opacity-0 group-hover:opacity-100 bg-white/90 rounded-lg px-1.5 shadow-xs' : 'opacity-75 group-hover:opacity-100'} transition-opacity -mt-1 mb-1">
             <div class="flex items-center gap-0.5">
-              <button type="button" class="btn-note-fdown px-1 rounded text-[10px] font-bold text-slate-700 hover:bg-black/10" title="Smaller Text">A−</button>
+              <button type="button" class="btn-note-fdown w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Decrease Text Size">−</button>
               <span class="text-[10px] font-mono font-bold text-slate-700 px-1">${fSize}</span>
-              <button type="button" class="btn-note-fup px-1 rounded text-[10px] font-bold text-slate-700 hover:bg-black/10" title="Larger Text">A+</button>
+              <button type="button" class="btn-note-fup w-5 h-4 rounded text-xs font-black text-slate-700 hover:bg-black/10 flex items-center justify-center" title="Increase Text Size">+</button>
             </div>
             <button class="btn-delete-item text-slate-600 hover:text-rose-600 text-xs font-bold px-1" title="Remove">×</button>
           </div>
@@ -2305,13 +2309,20 @@
       });
     });
 
-    document.querySelectorAll('.size-swatch').forEach((swatch) => {
-      swatch.addEventListener('click', () => {
-        state.size = Number(swatch.dataset.size);
-        setTool('pen');
-        document.querySelectorAll('.size-swatch').forEach((s) => s.classList.remove('bg-slate-100'));
-        swatch.classList.add('bg-slate-100');
-      });
+    document.getElementById('penSizeSlider')?.addEventListener('input', (e) => {
+      const lv = Math.max(1, Math.min(10, Number(e.target.value || 3)));
+      state.size = Math.round(lv * 1.6 * 10) / 10;
+      const lbl = document.getElementById('penSizeLabel');
+      if (lbl) lbl.textContent = String(lv);
+      if (state.tool === 'eraser' || state.tool === 'pan' || state.tool === 'select') setTool('pen');
+    });
+
+    document.getElementById('eraserSizeSlider')?.addEventListener('input', (e) => {
+      const lv = Math.max(1, Math.min(10, Number(e.target.value || 4)));
+      state.eraserSize = lv;
+      const lbl = document.getElementById('eraserSizeLabel');
+      if (lbl) lbl.textContent = String(lv);
+      setTool('eraser');
     });
 
     document.getElementById('btnAddText')?.addEventListener('click', () => createTextBox());
@@ -2495,13 +2506,16 @@
         const sliceDataUrl = sliceCanvas.toDataURL('image/jpeg', 0.92);
         pdf.addImage(sliceDataUrl, 'JPEG', marginX, headerH, contentW, contentH);
 
-        // Centered 50% opacity MathiPie watermark
+        // Centered horizontal wide premium MathiPie watermark at 30% opacity
         pdf.saveGraphicsState();
-        if (pdf.GState) pdf.setGState(new pdf.GState({ opacity: 0.5 }));
-        pdf.setTextColor(148, 163, 184);
+        if (pdf.GState) pdf.setGState(new pdf.GState({ opacity: 0.3 }));
+        pdf.setTextColor(100, 116, 139);
         pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(54);
-        pdf.text('MathiPie', pdfW / 2, pdfH / 2 + 20, { align: 'center', angle: 35 });
+        pdf.setFontSize(58);
+        pdf.text('M  a  t  h  i  P  i  e', pdfW / 2, pdfH / 2 + 10, { align: 'center' });
+        pdf.setDrawColor(148, 163, 184);
+        pdf.setLineWidth(1.2);
+        pdf.line(pdfW / 2 - 150, pdfH / 2 + 24, pdfW / 2 + 150, pdfH / 2 + 24);
         pdf.restoreGraphicsState();
 
         pdf.setDrawColor(226, 232, 240);
