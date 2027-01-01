@@ -504,7 +504,13 @@
           <textarea id="mathExprInput" rows="3" placeholder="Write or build equation here (e.g. ∫₀^∞ e⁻ˣ dx = 1)..." class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-base sm:text-lg font-mono text-slate-800 focus:outline-none focus:border-indigo-500"></textarea>
           <div id="mathSymbolsContainer" class="space-y-3 text-xs"></div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-            <button id="btnEvalMathExpr" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold">= Evaluate Expression</button>
+            <div class="flex items-center gap-2">
+              <button id="btnEvalMathExpr" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold">= Evaluate Expression</button>
+              <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold" title="Angle Unit for Trig Functions">
+                <button id="btnAngleDeg" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white transition-colors">DEG</button>
+                <button id="btnAngleRad" type="button" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-colors">RAD</button>
+              </div>
+            </div>
             <div class="flex items-center gap-2">
               <button id="btnCancelMathModal" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Cancel</button>
               <button id="btnInsertMathExpr" type="button" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">Insert on Board</button>
@@ -2617,10 +2623,25 @@
       const prev = document.getElementById('mathPreviewBox');
       if (prev) prev.textContent = e.target.value || 'f(x) = ∫ x² dx';
     });
+    let mathAngleMode = 'deg';
+    document.getElementById('btnAngleDeg')?.addEventListener('click', () => {
+      mathAngleMode = 'deg';
+      document.getElementById('btnAngleDeg').className = 'px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white transition-colors';
+      document.getElementById('btnAngleRad').className = 'px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-colors';
+    });
+    document.getElementById('btnAngleRad')?.addEventListener('click', () => {
+      mathAngleMode = 'rad';
+      document.getElementById('btnAngleRad').className = 'px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white transition-colors';
+      document.getElementById('btnAngleDeg').className = 'px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-colors';
+    });
+
     function normalizeMathToJS(expr) {
       const supMap = { '⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-','ⁿ':'n','ˣ':'x' };
       const subMap = { '₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5' };
       let s = String(expr || '').trim();
+      // Treat ⁰ (superscript zero) after digits inside trig or expressions as degree symbol °
+      s = s.replace(/\b(sin|cos|tan|csc|sec|cot)\s*\(([^)]*?)([0-9.]+|\([^)]+\))⁰([^)]*)\)/gi, '$1($2$3°$4)');
+      s = s.replace(/([0-9.]+)\s*⁰/g, '$1°');
       s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿˣ]+/g, (m) => `^(${[...m].map((c) => supMap[c] || c).join('')})`);
       s = s.replace(/[₀₁₂₃₄₅]/g, (c) => subMap[c] || c);
       s = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/⁄/g, '/');
@@ -2630,7 +2651,7 @@
       s = s.replace(/∛\s*([0-9.]+|π|e|x)/gi, 'cbrt($1)');
       s = s.replace(/∛\s*\(/g, 'cbrt(');
       s = s.replace(/∜\s*([0-9.]+|π|e|x)/gi, 'pow($1,0.25)');
-      s = s.replace(/([0-9.]+|\([^)]+\))\s*°/g, '($1*Math.PI/180)');
+      s = s.replace(/([0-9.]+|\([^)]+\))\s*°/g, mathAngleMode === 'deg' ? '($1)' : '($1*PI/180)');
       s = s.replace(/([0-9.]+)!/g, 'fact($1)');
       s = s.replace(/([0-9.]+)%/g, '($1/100)');
       s = s.replace(/π/g, 'PI');
@@ -2642,11 +2663,17 @@
 
     function buildMathEvalFn(jsExpr, withX = false) {
       const fact = (n) => { n = Math.floor(n); if (n < 0 || n > 170) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
-      const csc = (v) => 1 / Math.sin(v);
-      const sec = (v) => 1 / Math.cos(v);
-      const cot = (v) => 1 / Math.tan(v);
-      const arcsin = Math.asin, arccos = Math.acos, arctan = Math.atan;
-      const sin = Math.sin, cos = Math.cos, tan = Math.tan;
+      const toRad = (v) => (mathAngleMode === 'deg' ? (v * Math.PI) / 180 : v);
+      const fromRad = (v) => (mathAngleMode === 'deg' ? (v * 180) / Math.PI : v);
+      const csc = (v) => 1 / Math.sin(toRad(v));
+      const sec = (v) => 1 / Math.cos(toRad(v));
+      const cot = (v) => 1 / Math.tan(toRad(v));
+      const arcsin = (v) => fromRad(Math.asin(v));
+      const arccos = (v) => fromRad(Math.acos(v));
+      const arctan = (v) => fromRad(Math.atan(v));
+      const sin = (v) => Math.sin(toRad(v));
+      const cos = (v) => Math.cos(toRad(v));
+      const tan = (v) => Math.tan(toRad(v));
       const sqrt = Math.sqrt, cbrt = Math.cbrt, abs = Math.abs, pow = Math.pow;
       const log = Math.log10, ln = Math.log, exp = Math.exp;
       const PI = Math.PI, e = Math.E;
