@@ -844,6 +844,9 @@
       } else {
         if (!paramAutoJoin) loadSampleLesson();
         broadcastMessage({ type: 'full_sync_request' });
+        if (window.parent !== window) {
+          try { window.parent.postMessage({ type: 'IB_READY', room: state.room.code }, '*'); } catch {}
+        }
         showToast(`Infinite Board Ready (${roomCode})`);
       }
     }
@@ -1740,7 +1743,18 @@
         try { state.webrtc.dc.send(serialized); } catch (_) {}
       }
       if (localChannel) localChannel.postMessage(payload);
+      if (window.parent !== window) {
+        try { window.parent.postMessage({ type: 'IB_SYNC_OUT', room: state.room.code, packet: payload }, '*'); } catch (_) {}
+      }
     }
+
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'IB_SYNC_IN' && d.packet) {
+        if (!d.room || d.room === state.room.code) handleIncomingSync(d.packet);
+      }
+    });
 
     function handleIncomingSync(msg) {
       if (!msg || typeof msg !== 'object') return;

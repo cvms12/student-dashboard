@@ -519,6 +519,13 @@
       apiFetch(`/api/teacher/cobrowser/${encodeURIComponent(studentId)}`),
     teacherSaveCoBrowser: (studentId, value) =>
       apiFetch(`/api/teacher/cobrowser/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
+    getInfBoardState: () => apiFetch('/api/state/infboard/session'),
+    saveInfBoardStudentEvents: (value) =>
+      apiFetch('/api/state/infboard/student_events', { method: 'PUT', body: { value, appId: 'infinite-board' } }),
+    teacherGetInfBoard: (studentId) =>
+      apiFetch(`/api/teacher/infboard/${encodeURIComponent(studentId)}`),
+    teacherSaveInfBoard: (studentId, value) =>
+      apiFetch(`/api/teacher/infboard/${encodeURIComponent(studentId)}`, { method: 'PUT', body: { value } }),
 
     // Per-student Time-Table & Loop Requests (login-protected)
     getTimetable: () => apiFetch('/api/timetable'),

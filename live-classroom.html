@@ -353,7 +353,7 @@
         url.searchParams.set('uid', uid);
         url.searchParams.set('autoJoin', '1');
         url.searchParams.set('embed', '1');
-        url.searchParams.set('v', '20270101lc13');
+        url.searchParams.set('v', '20270101lc14');
         return url.toString();
       };
 
@@ -515,6 +515,10 @@
             if (cbFrame && cbFrame.contentWindow) {
               cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: msg.packet }, '*');
             }
+          } else if (msg.type === 'IB_SYNC' && msg.packet) {
+            document.querySelectorAll('#lcWorkspaceBody iframe').forEach((fr) => {
+              try { fr.contentWindow?.postMessage({ type: 'IB_SYNC_IN', room: msg.room, packet: msg.packet }, '*'); } catch {}
+            });
           } else if (msg.type === 'TOOL_SYNC' && !state.isTeacher) {
             applyTeacherToolSync(msg.tool, msg.multiCount);
           } else if (msg.type === 'CHAT_MSG') {
@@ -649,6 +653,21 @@
                   }
                 }
               } catch {}
+            } else if (state.activeTool === 'infinite' || state.activeTool === 'multi-boards') {
+              try {
+                const ibRes = await hub.getInfBoardState();
+                if (ibRes.ok && ibRes.value && Array.isArray(ibRes.value.packets)) {
+                  const unseen = ibRes.value.packets.filter((p) => Number(p.ts || 0) > Number(state.lastIbCloudTs || 0));
+                  if (unseen.length) {
+                    state.lastIbCloudTs = Math.max(...unseen.map((p) => Number(p.ts || 0)));
+                    document.querySelectorAll('#lcWorkspaceBody iframe').forEach((fr) => {
+                      unseen.forEach((p) => {
+                        if (p.packet) { try { fr.contentWindow?.postMessage({ type: 'IB_SYNC_IN', room: p.room, packet: p.packet }, '*'); } catch {} }
+                      });
+                    });
+                  }
+                }
+              } catch {}
             }
           }
 
@@ -663,6 +682,21 @@
                   cbFrame.contentWindow.postMessage({ type: 'LC_RTC_STATUS', connected: true }, '*');
                   unseen.forEach((p) => {
                     if (p.packet) cbFrame.contentWindow.postMessage({ type: 'CB_SYNC_IN', packet: p.packet }, '*');
+                  });
+                }
+              }
+            } catch {}
+          } else if (state.isTeacher && (state.activeTool === 'infinite' || state.activeTool === 'multi-boards') && state.selectedStudentId) {
+            try {
+              const ibRes = await hub.teacherGetInfBoard(state.selectedStudentId);
+              if (ibRes.ok && ibRes.studentEvents && Array.isArray(ibRes.studentEvents.packets)) {
+                const unseen = ibRes.studentEvents.packets.filter((p) => Number(p.ts || 0) > Number(state.lastIbStudentCloudTs || 0));
+                if (unseen.length) {
+                  state.lastIbStudentCloudTs = Math.max(...unseen.map((p) => Number(p.ts || 0)));
+                  document.querySelectorAll('#lcWorkspaceBody iframe').forEach((fr) => {
+                    unseen.forEach((p) => {
+                      if (p.packet) { try { fr.contentWindow?.postMessage({ type: 'IB_SYNC_IN', room: p.room, packet: p.packet }, '*'); } catch {} }
+                    });
                   });
                 }
               }
@@ -825,6 +859,28 @@
             clearTimeout(state._cbStudentCloudTimer);
             saveStu();
           }
+        }
+      } else if (msg.type === 'IB_SYNC_OUT' && msg.packet) {
+        sendRtcData({ type: 'IB_SYNC', room: msg.room, packet: msg.packet });
+        if (msg.packet.type === 'cursor') return;
+        const ts = Date.now();
+        if (state.isTeacher && state.selectedStudentId) {
+          state.ibTeacherQueue = state.ibTeacherQueue || [];
+          const lastTs = state.ibTeacherQueue.length ? state.ibTeacherQueue[state.ibTeacherQueue.length - 1].ts : 0;
+          const pktTs = ts > lastTs ? ts : lastTs + 1;
+          if (msg.packet.type === 'clear_board') {
+            state.ibTeacherQueue = state.ibTeacherQueue.filter((p) => p.room !== msg.room);
+          }
+          state.ibTeacherQueue.push({ ts: pktTs, room: msg.room, packet: msg.packet });
+          if (state.ibTeacherQueue.length > 60) state.ibTeacherQueue = state.ibTeacherQueue.slice(-60);
+          hub.teacherSaveInfBoard(state.selectedStudentId, { packets: state.ibTeacherQueue, updatedAt: pktTs }).catch(() => {});
+        } else if (!state.isTeacher && (!state.dataChannel || state.dataChannel.readyState !== 'open')) {
+          state.ibStudentQueue = state.ibStudentQueue || [];
+          const lastTs = state.ibStudentQueue.length ? state.ibStudentQueue[state.ibStudentQueue.length - 1].ts : 0;
+          const pktTs = ts > lastTs ? ts : lastTs + 1;
+          state.ibStudentQueue.push({ ts: pktTs, room: msg.room, packet: msg.packet });
+          if (state.ibStudentQueue.length > 60) state.ibStudentQueue = state.ibStudentQueue.slice(-60);
+          hub.saveInfBoardStudentEvents({ packets: state.ibStudentQueue, updatedAt: pktTs }).catch(() => {});
         }
       }
     });
